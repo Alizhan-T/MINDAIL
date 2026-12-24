@@ -1585,6 +1585,134 @@ body.intro-chrome .explorer {
     opacity: 1;
   }
 }
+
+/* ==================== OBSIDIAN PRO PRECISION REFINEMENTS ==================== */
+:root,
+[data-theme="dark"] {
+  --bg: #030304;
+  --bg-center: #0C0C10;
+  --chrome: #070709;
+  --glass: rgba(9, 9, 12, 0.86);
+  --glass-strong: rgba(11, 11, 14, 0.98);
+  --surface: #0A0A0D;
+  --surface-2: #111115;
+  --surface-hover: #191920;
+  --border: rgba(255, 255, 255, 0.085);
+  --border-strong: rgba(255, 255, 255, 0.19);
+  --edge-hi: rgba(255, 255, 255, 0.07);
+  --ink: #F5F5F7;
+  --ink-2: #A0A0AC;
+  --ink-3: #646470;
+  --inv-bg: #F5F5F7;
+  --inv-ink: #050507;
+}
+
+[data-theme="light"] {
+  --bg: #F3F3F1;
+  --bg-center: #FFFFFF;
+  --chrome: #F8F8F6;
+  --glass: rgba(255, 255, 255, 0.88);
+  --glass-strong: rgba(255, 255, 255, 0.98);
+  --surface: #FFFFFF;
+  --surface-2: #F3F3F0;
+  --surface-hover: #E9E9E4;
+  --border: rgba(10, 10, 14, 0.09);
+  --border-strong: rgba(10, 10, 14, 0.22);
+  --ink: #0A0A0D;
+  --ink-2: #50505A;
+  --ink-3: #82828E;
+  --inv-bg: #0A0A0D;
+  --inv-ink: #FFFFFF;
+}
+
+.topbar {
+  height: 44px;
+}
+
+.pill,
+.demo-bar {
+  border-radius: 6px;
+}
+
+.demo-bar {
+  top: 12px;
+  left: 12px;
+  transform: none;
+  padding: 3px 4px 3px 10px;
+}
+
+body[data-mode="split"] .demo-bar {
+  top: 12px;
+}
+
+@media (max-width: 1160px) {
+  body[data-mode="split"] .demo-bar {
+    top: 48px;
+  }
+}
+
+.popover {
+  background: var(--surface);
+}
+
+.ed-scroll {
+  padding: 34px clamp(22px, 5vw, 58px) 64px;
+}
+
+.props-box {
+  border-radius: 8px;
+  background: var(--surface-2);
+  padding: 12px 14px;
+}
+
+.ed-title {
+  letter-spacing: -0.035em;
+}
+
+/* Single-line hover optical readout above bottom HUD (zero overlap!) */
+.hover-readout {
+  position: absolute;
+  left: 50%;
+  bottom: 46px;
+  transform: translateX(-50%);
+  z-index: 11;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(460px, calc(100% - 32px));
+  padding: 5px 11px;
+  border-radius: 6px;
+  background: rgba(8, 8, 11, 0.92);
+  border: 1px solid var(--border-strong);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-size: 11.5px;
+  color: var(--ink);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 140ms ease;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+[data-theme="light"] .hover-readout {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.hover-readout.visible {
+  opacity: 1;
+}
+
+.hover-readout .hr-name {
+  font-weight: 600;
+  flex: none;
+}
+
+.hover-readout .hr-next {
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 </style>
 </head>
 <body data-mode="graph" class="intro-chrome">
@@ -1670,6 +1798,12 @@ body.intro-chrome .explorer {
         <button class="pill hide-sm" id="openListPill" data-i18n="list" data-i18n-title="listTitle" title="All notes list">List</button>
         <button class="pill hide-sm" id="resetViewBtn" data-i18n="reset" data-i18n-title="resetTitle" title="Reset view (R)">Reset</button>
         <button class="pill hide-sm" id="focusBtn" data-i18n-title="focusTitle" title="Focus (F)"><span data-i18n="focus">Focus</span> <span class="kbd-chip">F</span></button>
+      </div>
+
+      <div class="hover-readout" id="hoverReadout" aria-live="polite">
+        <span class="dot" id="hrDot"></span>
+        <span class="hr-name" id="hrName"></span>
+        <span class="hr-next" id="hrNext"></span>
       </div>
 
       <div class="empty-overlay" id="emptyOverlay" hidden>
@@ -2462,6 +2596,8 @@ body.intro-chrome .explorer {
     S = { demo: false, sel: clean[0]?.id || null, nodes: clean, inbox: cleanInbox(inbox) };
     realBackup = S;
     demoDirtyHintShown = false;
+    knownLinkKeys = null;
+    deliveryBursts = [];
     dirty = true;
     syncVaultUI();
     renderAllViews();
@@ -2501,6 +2637,8 @@ body.intro-chrome .explorer {
     const local = loadLocalVault();
     S = local ? local : createDemoState(PREFS.lang);
     realBackup = local;
+    knownLinkKeys = null;
+    deliveryBursts = [];
     dirty = true;
     syncVaultUI();
     renderAllViews();
@@ -2843,18 +2981,18 @@ body.intro-chrome .explorer {
     if (dark) {
       SPR = {
         sun:   makeGlowSprite(256, '255,255,255', '255,255,255', 0.08, 0.16),
-        star:  makeGlowSprite(64,  '255,255,255', '255,255,255', 0.08, 0.16),
-        work:  makeGlowSprite(64,  TOK.workRgb,   '255,255,255', 0.11, 0.25),
-        done:  makeGlowSprite(64,  TOK.doneRgb,   '255,255,255', 0.10, 0.20),
-        pause: makeGlowSprite(64,  TOK.pauseRgb,  '210,210,220', 0.08, 0.14)
+        star:  makeGlowSprite(64,  '255,255,255', '255,255,255', 0.10, 0.20),
+        work:  makeGlowSprite(64,  TOK.workRgb,   '255,255,255', 0.13, 0.28),
+        done:  makeGlowSprite(64,  TOK.doneRgb,   '255,255,255', 0.12, 0.24),
+        pause: makeGlowSprite(64,  TOK.pauseRgb,  '230,230,238', 0.10, 0.18)
       };
     } else {
       SPR = {
         sun:   makeGlowSprite(256, '14,14,18',    '10,10,14',    0.055, 0.045),
-        star:  makeGlowSprite(64,  '14,14,18',    '10,10,14',    0.11, 0.10),
-        work:  makeGlowSprite(64,  TOK.workRgb,   TOK.workRgb,   0.13, 0.16),
-        done:  makeGlowSprite(64,  TOK.doneRgb,   TOK.doneRgb,   0.12, 0.15),
-        pause: makeGlowSprite(64,  TOK.pauseRgb,  TOK.pauseRgb,  0.10, 0.09)
+        star:  makeGlowSprite(64,  '14,14,18',    '10,10,14',    0.12, 0.12),
+        work:  makeGlowSprite(64,  TOK.workRgb,   TOK.workRgb,   0.14, 0.18),
+        done:  makeGlowSprite(64,  TOK.doneRgb,   TOK.doneRgb,   0.13, 0.16),
+        pause: makeGlowSprite(64,  TOK.pauseRgb,  TOK.pauseRgb,  0.11, 0.11)
       };
     }
   }
@@ -2924,12 +3062,35 @@ body.intro-chrome .explorer {
     });
   }
 
-  // ==================== GRAPH ENGINE (3D + 2D) ====================
-  let G = { hubs: [], stars: [], comets: [], localEdges: [], linkEdges: [], Rmax: 300 };
+  // ==================== GRAPH ENGINE (3D + 2D + DIRECTIONAL SIGNAL FLOW) ====================
+  let G = { hubs: [], stars: [], comets: [], localEdges: [], linkEdges: [], flowEdges: [], Rmax: 300 };
+  let knownLinkKeys = null;
+  let deliveryBursts = [];
+
+  function triggerLinkDelivery(fromId, toId) {
+    if (reduceMotion || !fromId || !toId || fromId === toId) return;
+    deliveryBursts.push({ fromId, toId, startTs: performance.now(), dur: 960 });
+    if (deliveryBursts.length > 16) deliveryBursts.shift();
+    wake(6, true);
+  }
+
+  function updateHoverReadout() {
+    const box = document.getElementById('hoverReadout');
+    if (!box) return;
+    const nd = hoveredId ? S.nodes.find(n => n.id === hoveredId) : null;
+    if (!nd || PREFS.mode === 'editor') {
+      box.classList.remove('visible');
+      return;
+    }
+    document.getElementById('hrDot').className = `dot ${STATUSES[nd.status].dot}`;
+    document.getElementById('hrName').textContent = nd.name;
+    document.getElementById('hrNext').textContent = nd.next ? `· ${nd.next}` : `· ${statusLabel(nd.status)}`;
+    box.classList.add('visible');
+  }
 
   function buildGraph() {
     dirty = false;
-    const hubs = [], stars = [], localEdges = [], linkEdges = [];
+    const hubs = [], stars = [], localEdges = [], linkEdges = [], flowEdges = [];
     const n = S.nodes.length;
 
     S.nodes.forEach((node, i) => {
@@ -3017,6 +3178,33 @@ body.intro-chrome .explorer {
       H.linkCount = outIds.get(H.node.id).size + (inCount.get(H.node.id) || 0);
     });
 
+    // Build directed hub-to-hub signal channels (supports one-way -> and bidirectional <-> flow!)
+    const nextLinkKeys = new Set();
+    for (const [fromId, targets] of outIds.entries()) {
+      const fromHub = byId.get(fromId);
+      if (!fromHub) continue;
+      for (const toId of targets) {
+        const toHub = byId.get(toId);
+        if (!toHub) continue;
+        const key = `${fromId}->${toId}`;
+        nextLinkKeys.add(key);
+        const bi = Boolean(outIds.get(toId)?.has(fromId));
+        const r = rng('flow:' + key);
+        flowEdges.push({
+          key,
+          fromHub,
+          toHub,
+          bi,
+          phase: r(),
+          speed: 0.00034 + r() * 0.00010
+        });
+        if (knownLinkKeys !== null && !knownLinkKeys.has(key)) {
+          triggerLinkDelivery(fromId, toId);
+        }
+      }
+    }
+    knownLinkKeys = nextLinkKeys;
+
     const Rmax = hubs.length ? Math.max(...hubs.map(H => H.R)) + 52 : 310;
     const comets = S.inbox.slice(0, 14).map((item, idx) => {
       const r = rng(item.id);
@@ -3030,7 +3218,7 @@ body.intro-chrome .explorer {
       };
     });
 
-    G = { hubs, stars, comets, localEdges, linkEdges, Rmax };
+    G = { hubs, stars, comets, localEdges, linkEdges, flowEdges, Rmax };
     syncOverlaysAndTelemetry();
   }
 
@@ -3310,7 +3498,7 @@ body.intro-chrome .explorer {
       const k = perspD / Math.max(perspD * 0.26, perspD + v[2]);
       return [cx + v[0] * k * baseScale, cy + v[1] * k * baseScale, k];
     };
-    const depthAlpha = k => is3D ? Math.max(0.24, Math.min(1, 0.34 + (k - 0.72) * 1.15)) : 1;
+    const depthAlpha = k => is3D ? Math.max(0.54, Math.min(1, 0.56 + (k - 0.72) * 0.95)) : 1;
 
     const sunS = project([0, 0, 0]);
     const bgGrad = ctx.createRadialGradient(sunS[0], sunS[1], 0, sunS[0], sunS[1], Math.max(W, H) * 0.72);
@@ -3320,7 +3508,7 @@ body.intro-chrome .explorer {
     ctx.fillRect(0, 0, W, H);
 
     ctx.fillStyle = TOK.ink;
-    const dustFade = introT >= 0 ? (0.35 + 0.65 * introSunA) : 1;
+    const dustFade = (introT >= 0 ? (0.35 + 0.65 * introSunA) : 1) * 0.85;
     for (const s of bgStars) { ctx.globalAlpha = s[3] * dustFade; ctx.fillRect(s[0], s[1], s[2], s[2]); }
     ctx.globalAlpha = 1;
 
@@ -3334,7 +3522,7 @@ body.intro-chrome .explorer {
         if (e.toHub === focusHub) focusSet.add(e.fromHub.node.id);
       }
     }
-    const subDim = hubId => !focusHub ? 1 : focusSet.has(hubId) ? 1 : (focusMode ? 0.14 : 0.34);
+    const subDim = hubId => !focusHub ? 1 : focusSet.has(hubId) ? 1 : (focusMode ? 0.16 : 0.58);
 
     for (const H of G.hubs) H.s = project(H.w);
     for (const st of G.stars) st.s = project(st.w);
@@ -3343,12 +3531,12 @@ body.intro-chrome .explorer {
     ctx.save();
     if (TOK.dark) ctx.globalCompositeOperation = 'lighter';
 
-    // Rings
+    // Rings (crisp architectural hairlines — less clutter so project stars pop)
     if (introRingA > 0.01) {
-      ctx.lineWidth = 0.85;
+      ctx.lineWidth = 0.75;
       for (const H of G.hubs) {
         const dm = subDim(H.node.id);
-        const a = (focusHub && H === focusHub ? 0.22 : (0.045 + 0.055 * H.br)) * dm * introRingA;
+        const a = (focusHub && H === focusHub ? 0.22 : (0.032 + 0.038 * H.br)) * dm * introRingA;
         ctx.strokeStyle = `rgba(${TOK.rgb},${a.toFixed(3)})`;
         ctx.beginPath();
         if (is3D) {
@@ -3367,9 +3555,9 @@ body.intro-chrome .explorer {
 
     // Core spokes
     if (webAlpha > 0.005) {
-      ctx.lineWidth = 0.65;
+      ctx.lineWidth = 0.55;
       for (const H of G.hubs) {
-        const a = (H.node.status === 'work' ? 0.12 : 0.055) * webAlpha * subDim(H.node.id);
+        const a = (H.node.status === 'work' ? 0.085 : 0.038) * webAlpha * subDim(H.node.id);
         ctx.strokeStyle = `rgba(${TOK.rgb},${a.toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(sunS[0], sunS[1]);
@@ -3380,10 +3568,10 @@ body.intro-chrome .explorer {
 
     // Local cluster edges
     if (webAlpha > 0.005) {
-      ctx.lineWidth = 0.6;
+      ctx.lineWidth = 0.5;
       for (const [A, B, weight] of G.localEdges) {
         const hubId = A.H ? A.H.node.id : A.node.id;
-        const a = 0.14 * weight * webAlpha * subDim(hubId) * depthAlpha((A.s[2] + B.s[2]) * 0.5);
+        const a = 0.095 * weight * webAlpha * subDim(hubId) * depthAlpha((A.s[2] + B.s[2]) * 0.5);
         if (a < 0.01) continue;
         ctx.strokeStyle = `rgba(${TOK.rgb},${a.toFixed(3)})`;
         ctx.beginPath();
@@ -3393,23 +3581,23 @@ body.intro-chrome .explorer {
       }
     }
 
-    // Proximity web
+    // Proximity web (quiet astronomical filaments)
     if (webAlpha > 0.005) {
-      const proxMax = Math.max(54, Math.min(108, 78 * zs));
+      const proxMax = Math.max(48, Math.min(96, 68 * zs));
       const proxMaxSq = proxMax * proxMax;
-      ctx.lineWidth = 0.5;
-      const starStep = Math.max(1, Math.ceil(G.stars.length / 320));
+      ctx.lineWidth = 0.45;
+      const starStep = Math.max(1, Math.ceil(G.stars.length / 260));
       for (let i = 0; i < G.stars.length; i += starStep) {
         const A = G.stars[i];
         let c = 0;
-        for (let j = i + starStep; j < G.stars.length && c < 3; j += starStep) {
+        for (let j = i + starStep; j < G.stars.length && c < 2; j += starStep) {
           const B = G.stars[j];
           if (A.H === B.H) continue;
           const dx = A.s[0] - B.s[0], dy = A.s[1] - B.s[1], dSq = dx * dx + dy * dy;
           if (dSq < proxMaxSq) {
             c++;
-            const a = 0.11 * (1 - Math.sqrt(dSq) / proxMax) * webAlpha * Math.min(subDim(A.H.node.id), subDim(B.H.node.id));
-            if (a > 0.01) {
+            const a = 0.062 * (1 - Math.sqrt(dSq) / proxMax) * webAlpha * Math.min(subDim(A.H.node.id), subDim(B.H.node.id));
+            if (a > 0.008) {
               ctx.strokeStyle = `rgba(${TOK.rgb},${a.toFixed(3)})`;
               ctx.beginPath();
               ctx.moveTo(A.s[0], A.s[1]);
@@ -3421,30 +3609,104 @@ body.intro-chrome .explorer {
       }
     }
 
-    // Wikilink beams (gradient-tapered for active focus links)
+    // Wikilink beams (restrained monochrome + whisper of ember on active work; zero rainbow noise)
     if (introWebA > 0.01) {
       for (const edge of G.linkEdges) {
         const A = edge.from.s, B = edge.toHub.s;
         const isDirect = focusHub && (edge.fromHub === focusHub || edge.toHub === focusHub);
         const involvesWork = edge.fromHub.node.status === 'work' || edge.toHub.node.status === 'work';
-        const involvesDone = !involvesWork && (edge.fromHub.node.status === 'done' || edge.toHub.node.status === 'done');
         if (isDirect) {
-          const beamRgb = !TOK.mono && involvesWork ? TOK.workRgb : (!TOK.mono && involvesDone ? TOK.doneRgb : TOK.rgb);
+          const beamRgb = (!TOK.mono && involvesWork) ? TOK.workRgb : TOK.rgb;
           const nearA = edge.fromHub === focusHub;
           const [x0, y0, x1, y1] = nearA ? [A[0], A[1], B[0], B[1]] : [B[0], B[1], A[0], A[1]];
           const grad = ctx.createLinearGradient(x0, y0, x1, y1);
-          grad.addColorStop(0, `rgba(${beamRgb},${((TOK.dark ? 0.80 : 0.82) * introWebA).toFixed(3)})`);
-          grad.addColorStop(1, `rgba(${beamRgb},${((TOK.dark ? 0.24 : 0.30) * introWebA).toFixed(3)})`);
+          grad.addColorStop(0, `rgba(${beamRgb},${((TOK.dark ? 0.52 : 0.60) * introWebA).toFixed(3)})`);
+          grad.addColorStop(1, `rgba(${beamRgb},${((TOK.dark ? 0.14 : 0.18) * introWebA).toFixed(3)})`);
           ctx.strokeStyle = grad;
-          ctx.lineWidth = 1.25;
+          ctx.lineWidth = 1.0;
         } else {
-          ctx.strokeStyle = `rgba(${TOK.rgb},${((focusHub ? (focusMode ? 0.035 : 0.08) : 0.22 * (PREFS.web / 100)) * introWebA).toFixed(3)})`;
-          ctx.lineWidth = 0.7;
+          ctx.strokeStyle = `rgba(${TOK.rgb},${((focusHub ? (focusMode ? 0.03 : 0.075) : 0.17 * (PREFS.web / 100)) * introWebA).toFixed(3)})`;
+          ctx.lineWidth = 0.6;
         }
         ctx.beginPath();
         ctx.moveTo(A[0], A[1]);
         ctx.lineTo(B[0], B[1]);
         ctx.stroke();
+      }
+
+      // Calm, pure-starlight directional light pulses (ONLY on focused links — zero clutter!)
+      const drawFlowPacket = (ax, ay, bx, by, p, tailFrac, rgb, alpha, lineW, spr, headSz) => {
+        const pTail = Math.max(0, p - tailFrac);
+        const hx = ax + (bx - ax) * p, hy = ay + (by - ay) * p;
+        const tx = ax + (bx - ax) * pTail, ty = ay + (by - ay) * pTail;
+        const edgeFade = Math.sin(Math.min(1, p) * Math.PI);
+        const a = alpha * (0.20 + 0.80 * edgeFade);
+        if (a < 0.02) return;
+        const g = ctx.createLinearGradient(tx, ty, hx, hy);
+        g.addColorStop(0, `rgba(${rgb},0)`);
+        g.addColorStop(0.7, `rgba(${rgb},${(a * 0.55).toFixed(3)})`);
+        g.addColorStop(1, TOK.dark ? `rgba(255,255,255,${Math.min(1, a).toFixed(3)})` : `rgba(${rgb},${Math.min(1, a).toFixed(3)})`);
+        ctx.strokeStyle = g;
+        ctx.lineWidth = lineW;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(hx, hy);
+        ctx.stroke();
+
+        ctx.globalAlpha = Math.min(1, a * 0.85);
+        ctx.drawImage(spr, hx - headSz / 2, hy - headSz / 2, headSz, headSz);
+        ctx.globalAlpha = 1;
+      };
+
+      // Single meditative pulse per focused directed link (outgoing = brighter white/ember, incoming = quieter pure starlight)
+      if (focusHub && !reduceMotion) {
+        const flowEdges = G.flowEdges || [];
+        for (const fe of flowEdges) {
+          if (fe.fromHub !== focusHub && fe.toHub !== focusHub) continue;
+          const A = fe.fromHub.s, B = fe.toHub.s;
+          if (Math.hypot(B[0] - A[0], B[1] - A[1]) < 26) continue;
+          const isOutgoing = fe.fromHub === focusHub;
+          const useEmber = isOutgoing && !TOK.mono && focusHub.node.status === 'work';
+          const pktRgb = useEmber ? TOK.workRgb : TOK.rgb;
+          const pktSpr = useEmber ? SPR.work : SPR.star;
+          // Stagger opposite direction by 0.5 cycle so A->B and B->A pass cleanly without colliding
+          const offset = isOutgoing ? fe.phase : (fe.phase + 0.5) % 1;
+          const p = (simTime * (fe.speed * 0.65) + offset) % 1;
+          const alpha = (isOutgoing ? 0.82 : 0.48) * introWebA;
+          drawFlowPacket(A[0], A[1], B[0], B[1], p, 0.14, pktRgb, alpha, isOutgoing ? 1.45 : 1.05, pktSpr, (isOutgoing ? 11 : 8) * zs);
+        }
+      }
+
+      // Dedicated Delivery Burst + Arrival Optical Ring ONLY when a brand-new link is created!
+      if (deliveryBursts.length) {
+        const now = performance.now();
+        const hubById = new Map(G.hubs.map(h => [h.node.id, h]));
+        deliveryBursts = deliveryBursts.filter(b => now - b.startTs < b.dur);
+        for (const b of deliveryBursts) {
+          const fH = hubById.get(b.fromId);
+          const tH = hubById.get(b.toId);
+          if (!fH || !tH) continue;
+          const u = clamp01((now - b.startTs) / b.dur);
+          const useEmber = !TOK.mono && fH.node.status === 'work';
+          const bRgb = useEmber ? TOK.workRgb : TOK.rgb;
+          const bSpr = useEmber ? SPR.work : SPR.star;
+
+          if (u < 0.76) {
+            const tp = easeOutCubic(clamp01(u / 0.68));
+            const fade = u < 0.58 ? 1 : 1 - (u - 0.58) / 0.18;
+            drawFlowPacket(fH.s[0], fH.s[1], tH.s[0], tH.s[1], tp, 0.26, bRgb, fade * 0.95, 2.0, bSpr, 20 * zs);
+          }
+          if (u > 0.56) {
+            const ru = clamp01((u - 0.56) / 0.44);
+            const easeR = easeOutCubic(ru);
+            ctx.strokeStyle = `rgba(${bRgb},${((1 - ru) * 0.78).toFixed(3)})`;
+            ctx.lineWidth = 1.15 * (1 - ru * 0.45);
+            ctx.beginPath();
+            ctx.arc(tH.s[0], tH.s[1], 6 + easeR * 28, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
       }
     }
 
@@ -3499,13 +3761,33 @@ body.intro-chrome .explorer {
         ctx.drawImage(SPR.star, st.s[0] - sz / 2, st.s[1] - sz / 2, sz, sz);
       }
 
-      // Hub stars
+      // Hub stars — clean luminous starlight + crisp pinpoint core (optical cross ONLY on selected/hovered)
       for (const H of G.hubs) {
         const k = H.s[2], st = H.node.status;
+        const isSel = H.node.id === S.sel;
+        const isHov = H.node.id === hoveredId;
         const spr = st === 'work' ? SPR.work : st === 'done' ? SPR.done : st === 'pause' ? SPR.pause : SPR.star;
-        const sz = (st === 'work' ? 36 : st === 'done' ? 28 : st === 'idea' ? 25 : 21) * k * zs * (0.65 + 0.35 * glowScale);
-        ctx.globalAlpha = depthAlpha(k) * H.br * subDim(H.node.id) * introStarA;
+        const sz = (st === 'work' ? 38 : st === 'done' ? 30 : st === 'idea' ? 27 : 22) * (isSel || isHov ? 1.18 : 1) * k * zs * (0.65 + 0.35 * glowScale);
+        const vis = Math.max(0.50, depthAlpha(k) * (0.58 + 0.42 * H.br) * subDim(H.node.id));
+        ctx.globalAlpha = vis * introStarA;
         ctx.drawImage(spr, H.s[0] - sz / 2, H.s[1] - sz / 2, sz, sz);
+
+        if (isSel || isHov) {
+          const spikeLen = 10 * Math.min(1.25, k) * Math.min(1.2, zs);
+          const spikeRgb = st === 'work' && !TOK.mono ? TOK.workRgb : TOK.rgb;
+          ctx.strokeStyle = `rgba(${spikeRgb},${(0.75 * introStarA).toFixed(3)})`;
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ctx.moveTo(H.s[0] - spikeLen, H.s[1]); ctx.lineTo(H.s[0] + spikeLen, H.s[1]);
+          ctx.moveTo(H.s[0], H.s[1] - spikeLen); ctx.lineTo(H.s[0], H.s[1] + spikeLen);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = TOK.dark ? '#FFFFFF' : TOK.ink;
+        ctx.globalAlpha = Math.min(1, vis * 1.05) * introStarA;
+        ctx.beginPath();
+        ctx.arc(H.s[0], H.s[1], (st === 'work' || isSel ? 2.1 : 1.6) * Math.min(1.2, k), 0, Math.PI * 2);
+        ctx.fill();
       }
     }
 
@@ -3560,84 +3842,80 @@ body.intro-chrome .explorer {
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const sortedHubs = [...G.hubs].sort((a, b) => b.s[2] - a.s[2]);
-      const placedLabels = [{ x: sunS[0], y: sunS[1], w: 46, h: 44 }];
+      const canvasH = H;
+      const sortedHubs = [...G.hubs].sort((a, b) => {
+        const aP = (a.node.id === S.sel || a.node.id === hoveredId) ? 10 : a.s[2];
+        const bP = (b.node.id === S.sel || b.node.id === hoveredId) ? 10 : b.s[2];
+        return bP - aP;
+      });
+      const placedLabels = [{ x: sunS[0], y: sunS[1], w: 40, h: 40 }];
 
-      for (const H of sortedHubs) {
-        const [sx, sy, k] = H.s;
-        const isSel = H.node.id === S.sel;
-        const isHov = H.node.id === hoveredId;
-        const dm = subDim(H.node.id);
+      for (const hub of sortedHubs) {
+        const [sx, sy, k] = hub.s;
+        const isSel = hub.node.id === S.sel;
+        const isHov = hub.node.id === hoveredId;
+        const dm = subDim(hub.node.id);
         const da = depthAlpha(k);
 
         if (isSel || isHov) {
-          const rad = Math.max(10.5, 11 * k * zs + 3.5);
-          const ringColor = !TOK.mono && H.node.status === 'work' ? `rgb(${TOK.workRgb})`
-                          : !TOK.mono && H.node.status === 'done' ? `rgb(${TOK.doneRgb})` : TOK.ink;
+          const rad = Math.max(11, 11.5 * k * zs + 3.5);
+          const ringColor = !TOK.mono && hub.node.status === 'work' ? `rgb(${TOK.workRgb})`
+                          : !TOK.mono && hub.node.status === 'done' ? `rgb(${TOK.doneRgb})` : TOK.ink;
           ctx.globalAlpha = (isSel ? 0.88 : 0.48) * introLabelA;
           ctx.strokeStyle = isSel ? ringColor : TOK.ink;
-          ctx.lineWidth = isSel ? 1.25 : 0.85;
+          ctx.lineWidth = isSel ? 1.2 : 0.85;
           ctx.beginPath();
           ctx.arc(sx, sy, rad, 0, Math.PI * 2);
           ctx.stroke();
 
           if (isSel) {
-            // Precision outer orbital reticle halo + cardinal ticks
             const outerR = rad + 5.5;
-            ctx.globalAlpha = 0.26 * introLabelA;
+            ctx.globalAlpha = 0.25 * introLabelA;
             ctx.strokeStyle = TOK.ink;
-            ctx.lineWidth = 0.75;
+            ctx.lineWidth = 0.7;
             ctx.beginPath();
             ctx.arc(sx, sy, outerR, 0, Math.PI * 2);
             ctx.stroke();
-            ctx.globalAlpha = 0.55 * introLabelA;
-            for (let tIdx = 0; tIdx < 4; tIdx++) {
-              const ang = tIdx * Math.PI * 0.5;
-              const ca = Math.cos(ang), sa = Math.sin(ang);
-              ctx.beginPath();
-              ctx.moveTo(sx + ca * (outerR - 2), sy + sa * (outerR - 2));
-              ctx.lineTo(sx + ca * (outerR + 2.5), sy + sa * (outerR + 2.5));
-              ctx.stroke();
-            }
           }
         }
 
-        if (!TOK.dark || H.node.status === 'pause') {
-          ctx.globalAlpha = da * dm * introLabelA;
-          if (H.node.status === 'pause') {
-            ctx.strokeStyle = `rgba(${TOK.pauseRgb},0.85)`;
+        if (!TOK.dark || hub.node.status === 'pause') {
+          ctx.globalAlpha = Math.max(0.65, da * dm) * introLabelA;
+          if (hub.node.status === 'pause') {
+            ctx.strokeStyle = `rgba(${TOK.pauseRgb},0.9)`;
             ctx.lineWidth = 1.1;
             ctx.beginPath();
             ctx.arc(sx, sy, 3.6 * k, 0, Math.PI * 2);
             ctx.stroke();
           } else {
-            ctx.fillStyle = H.node.status === 'work' && !TOK.mono ? `rgb(${TOK.workRgb})`
-                          : H.node.status === 'done' && !TOK.mono ? `rgb(${TOK.doneRgb})` : TOK.ink;
+            ctx.fillStyle = hub.node.status === 'work' && !TOK.mono ? `rgb(${TOK.workRgb})`
+                          : hub.node.status === 'done' && !TOK.mono ? `rgb(${TOK.doneRgb})` : TOK.ink;
             ctx.beginPath();
-            ctx.arc(sx, sy, (H.node.status === 'work' ? 3.6 : 2.7) * Math.min(1.4, k), 0, Math.PI * 2);
+            ctx.arc(sx, sy, (hub.node.status === 'work' ? 3.5 : 2.6) * Math.min(1.4, k), 0, Math.PI * 2);
             ctx.fill();
           }
         }
 
-        const label = H.node.name.length > 22 ? H.node.name.slice(0, 21) + '…' : H.node.name;
-        const fontSize = Math.round((isSel || isHov ? 12 : 11) + Math.min(1.5, Math.max(0, (k - 0.9) * 2)));
-        ctx.font = `${isSel || isHov ? 600 : 500} ${fontSize}px "Inter", system-ui, sans-serif`;
+        const label = hub.node.name.length > 22 ? hub.node.name.slice(0, 21) + '…' : hub.node.name;
+        const fontSize = Math.round((isSel || isHov ? 12 : 11.2) + Math.min(1.2, Math.max(0, (k - 0.9) * 1.8)));
+        ctx.font = `${isSel || isHov || hub.node.status === 'work' ? 600 : 500} ${fontSize}px "Inter", system-ui, sans-serif`;
         const tw = ctx.measureText(label).width;
-        const wantSub = zoom >= 0.72 && (k > 0.72 || isSel || isHov);
-        const offsetBelow = Math.max(17, 12 * k * zs + 9);
+        const wantSub = zoom >= 0.72 && (k > 0.68 || isSel || isHov);
+        const offsetBelow = Math.max(16, 12 * k * zs + 8);
         const clampX = x => Math.max(tw / 2 + 14, Math.min(W - tw / 2 - 14, x));
+        const clampY = y => Math.max(58, Math.min(canvasH - 52, y));
 
-        const fullW = Math.max(tw + 18, wantSub ? 78 : 58);
-        const fullH = wantSub ? 33 : 19;
+        const fullW = Math.max(tw + 16, wantSub ? 76 : 56);
+        const fullH = wantSub ? 32 : 19;
         const collidesBox = (x, cy, bw, bh) => placedLabels.some(b =>
           Math.abs(x - b.x) < (bw + b.w) * 0.50 && Math.abs(cy - b.y) < (bh + b.h) * 0.50
         );
         const candidates = [
-          [clampX(sx), sy + offsetBelow],
-          [clampX(sx), sy - offsetBelow - (wantSub ? 12 : 4)],
-          [clampX(sx + tw / 2 + 18), sy],
-          [clampX(sx - tw / 2 - 18), sy],
-          [clampX(sx), sy + offsetBelow + 25]
+          [clampX(sx), clampY(sy + offsetBelow)],
+          [clampX(sx), clampY(sy - offsetBelow - (wantSub ? 11 : 3))],
+          [clampX(sx + tw / 2 + 18), clampY(sy)],
+          [clampX(sx - tw / 2 - 18), clampY(sy)],
+          [clampX(sx), clampY(sy + offsetBelow + 24)]
         ];
         let lx = candidates[0][0], ly = candidates[0][1], showSub = wantSub;
         if (!isSel && !isHov) {
@@ -3651,33 +3929,42 @@ body.intro-chrome .explorer {
         }
         placedLabels.push({ x: lx, y: ly + (showSub ? 6 : 0), w: showSub ? fullW : tw + 14, h: showSub ? fullH : 19 });
 
-        const baseAlpha = (isSel || isHov ? 1 : Math.min(1, da * (0.52 + 0.48 * H.br)) * dm) * introLabelA;
+        const minFloor = focusMode ? 0.22 : 0.62;
+        const baseAlpha = (isSel || isHov ? 1 : Math.max(minFloor, Math.min(1, da * (0.64 + 0.36 * hub.br)) * dm)) * introLabelA;
+
+        // Thin leader tick ONLY when a label had to move far from its star
+        if (Math.hypot(lx - sx, ly - sy) > offsetBelow + 14) {
+          ctx.globalAlpha = baseAlpha * 0.24;
+          ctx.strokeStyle = TOK.ink;
+          ctx.lineWidth = 0.65;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(lx, ly + (ly > sy ? -9 : 9));
+          ctx.stroke();
+        }
+
         ctx.globalAlpha = baseAlpha;
-        const padX = isSel || isHov ? 7 : 5.5;
-        const pillH = isSel || isHov ? 18 : 16;
-        tracePill(lx - tw / 2 - padX, ly - pillH / 2, tw + padX * 2, pillH, 9);
+        const padX = isSel || isHov ? 6.5 : 5;
+        const pillH = isSel || isHov ? 17.5 : 16;
+        tracePill(lx - tw / 2 - padX, ly - pillH / 2, tw + padX * 2, pillH, 4);
         ctx.fillStyle = TOK.dark
-          ? (isSel || isHov ? 'rgba(13,13,18,0.88)' : 'rgba(5,5,8,0.72)')
-          : (isSel || isHov ? 'rgba(253,253,252,0.94)' : 'rgba(242,241,238,0.84)');
+          ? (isSel || isHov ? 'rgba(8,8,11,0.92)' : 'rgba(3,3,4,0.78)')
+          : (isSel || isHov ? 'rgba(255,255,255,0.95)' : 'rgba(243,243,241,0.86)');
         ctx.fill();
         if (isSel || isHov) {
-          ctx.strokeStyle = TOK.dark ? 'rgba(255,255,255,0.18)' : 'rgba(12,12,16,0.16)';
+          ctx.strokeStyle = TOK.dark ? 'rgba(255,255,255,0.18)' : 'rgba(10,10,14,0.18)';
           ctx.lineWidth = 0.85;
           ctx.stroke();
         }
-        ctx.fillStyle = isSel || isHov ? TOK.ink : (TOK.dark ? '#EBEBF2' : '#121216');
+        ctx.fillStyle = isSel || isHov ? TOK.ink : (TOK.dark ? '#E8E8EE' : '#121216');
         ctx.fillText(label, lx, ly + 0.25);
 
         if (showSub) {
-          const sub = isSel || isHov ? statusLabel(H.node.status).toLowerCase() : plUnit(H.lineCount, 'line');
-          ctx.globalAlpha = baseAlpha * 0.78;
+          const sub = isSel || isHov ? statusLabel(hub.node.status).toLowerCase() : plUnit(hub.lineCount, 'line');
+          ctx.globalAlpha = baseAlpha * 0.65;
           ctx.font = '400 9.5px "JetBrains Mono", monospace';
-          const stw = ctx.measureText(sub).width;
-          tracePill(lx - stw / 2 - 4, ly + 8.5, stw + 8, 12, 6);
-          ctx.fillStyle = TOK.dark ? 'rgba(5,5,8,0.65)' : 'rgba(242,241,238,0.78)';
-          ctx.fill();
-          ctx.fillStyle = TOK.dark ? '#8E8E9E' : '#585864';
-          ctx.fillText(sub, lx, ly + 14.5);
+          ctx.fillStyle = TOK.dark ? '#8E8E9B' : '#585862';
+          ctx.fillText(sub, lx, ly + 14);
         }
       }
       ctx.restore();
@@ -3702,7 +3989,7 @@ body.intro-chrome .explorer {
     if (!graphVisible) return;
 
     const drifting = !PREFS.paused && !reduceMotion;
-    const busy = dragInfo || pts.size > 0 || introStart !== null || !cameraSettled()
+    const busy = dragInfo || pts.size > 0 || introStart !== null || deliveryBursts.length > 0 || !cameraSettled()
       || ts - lastActivity < 900 || ts - lastInput < 900;
 
     // Calm space drift: draw every ~33 ms (~30 FPS) when idle; full 60-120 FPS while interacting
@@ -3731,7 +4018,7 @@ body.intro-chrome .explorer {
     lastDrawTs = ts;
     if (settleFrames > 0) settleFrames--;
 
-    if (drifting || busy || settleFrames > 0 || dirty || !cameraSettled()) {
+    if (drifting || busy || deliveryBursts.length > 0 || settleFrames > 0 || dirty || !cameraSettled()) {
       rafId = requestAnimationFrame(frame);
     }
   }
@@ -3800,8 +4087,15 @@ body.intro-chrome .explorer {
     }
     const [sx, sy] = canvasXY(e);
     const hit = findHit(sx, sy);
-    hoveredId = hit ? hit.id : null;
+    const nextHover = hit ? hit.id : null;
+    if (nextHover !== hoveredId) {
+      hoveredId = nextHover;
+      updateHoverReadout();
+    }
     cv.style.cursor = hit || findCometHit(sx, sy) ? 'pointer' : 'grab';
+  });
+  cv.addEventListener('pointerleave', () => {
+    if (hoveredId) { hoveredId = null; updateHoverReadout(); wake(2, false); }
   });
 
   const endPointer = e => {
@@ -4136,7 +4430,19 @@ body.intro-chrome .explorer {
     return html;
   }
 
-  // Delegated clicks inside Editor Pane (wikilinks, spawn, quick-link insert)
+  // Delegated clicks + bidirectional hover highlight between Editor links and the 3D constellation
+  editorPane.addEventListener('pointerover', e => {
+    const go = e.target.closest('[data-go]');
+    const nextId = go ? go.dataset.go : null;
+    if (nextId !== hoveredId) {
+      hoveredId = nextId;
+      updateHoverReadout();
+      wake(3, false);
+    }
+  });
+  editorPane.addEventListener('pointerleave', () => {
+    if (hoveredId) { hoveredId = null; updateHoverReadout(); wake(2, false); }
+  });
   editorPane.addEventListener('click', e => {
     const go = e.target.closest('[data-go]');
     if (go) { selectNode(go.dataset.go, false); return; }
@@ -4644,6 +4950,8 @@ body.intro-chrome .explorer {
     realBackup = S;
     S = createDemoState(PREFS.lang);
     demoDirtyHintShown = false;
+    knownLinkKeys = null;
+    deliveryBursts = [];
     document.getElementById('demoText').textContent = t('demoSpace');
     closeDrawer(true);
     dirty = true;
@@ -4657,6 +4965,8 @@ body.intro-chrome .explorer {
     pendingRenameState = null;
     S = realBackup ? realBackup : { demo: false, sel: null, nodes: [], inbox: [] };
     demoDirtyHintShown = false;
+    knownLinkKeys = null;
+    deliveryBursts = [];
     document.getElementById('demoText').textContent = t('demoSpace');
     if (!diskVault) save();
     closeDrawer(true);
@@ -4755,6 +5065,8 @@ body.intro-chrome .explorer {
       S = createDemoState(PREFS.lang);
       if (prevSel && S.nodes.some(n => n.id === prevSel)) S.sel = prevSel;
       demoDirtyHintShown = false;
+      knownLinkKeys = null;
+      deliveryBursts = [];
       dirty = true;
     }
     applyPrefs();
@@ -4833,6 +5145,8 @@ body.intro-chrome .explorer {
         webDirHandle = null;
         S = v;
         demoDirtyHintShown = false;
+        knownLinkKeys = null;
+        deliveryBursts = [];
         dirty = true;
         save();
         renderAllViews();
@@ -4877,6 +5191,8 @@ body.intro-chrome .explorer {
     closeCust();
     S = { demo: false, sel: null, nodes: [], inbox: [] };
     realBackup = S;
+    knownLinkKeys = null;
+    deliveryBursts = [];
     dirty = true;
     save();
     closeDrawer(true);
