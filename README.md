@@ -11,7 +11,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/split-dark.png" alt="mind-os Split Mode — 3D Orbital Graph and Reading View in Obsidian Dark theme" width="100%" />
+  <img src="docs/screenshots/split-dark.png" alt="mind-os Split Mode — 3D Orbital Graph with directional link flow and Reading View in Obsidian Dark theme" width="100%" />
 </p>
 
 ---
@@ -19,31 +19,38 @@
 <a id="english"></a>
 ## English
 
-A minimalist, local-first Markdown knowledge base and project app inspired by Obsidian — combining a real folder of `.md` files, a clean Markdown editor, and a 3D/2D glowing monochrome orbital graph.
+A minimalist, local-first Markdown knowledge base and project workspace inspired by Obsidian — pairing a real folder of `.md` files and a crisp Markdown editor with a pitch-black 3D/2D glowing starlight orbital graph.
 
 ### Features
 
-- **Real `.md` Vault on Disk (Obsidian-compatible):** Open any folder on your Mac or PC — including an existing Obsidian vault. Every note is a plain `.md` file with standard YAML frontmatter (`status`, `next`), extra frontmatter properties are preserved, and deleting a note safely moves it to Trash.
+- **Real `.md` Vault on Disk (Obsidian-Compatible):** Open any folder on macOS, Windows, or Linux — including an existing Obsidian vault — with recursive subfolder support in both the Desktop app and Chrome/Edge Web app. Every note is a plain `.md` file with YAML frontmatter (`status`, `next`); foreign frontmatter fields (including existing `status:` properties via `mind-status:`) and nested YAML blocks are preserved, and deleting a note moves it safely to Trash.
 - **3 Workspace Modes (`⌘1` / `⌘2` / `⌘3`):**
-  - **Graph** — full-bleed 3D/2D orbital constellation with cached 60–120 FPS glow sprites, depth perspective, and Focus flight (`F`).
-  - **Split** — live 3D/2D constellation on the left + full Markdown editor on the right (watch stars and `[[link]]` beams appear as you type).
+  - **Graph** — full-bleed 3D/2D starlight constellation with native Comet Ignition reveal, optical star cores, clear project legibility, bidirectional editor hover sync, and Focus flight (`F`).
+  - **Split** — live 3D/2D constellation on the left + full Markdown editor on the right with a **resizable split divider** (double-click to reset to 50%).
   - **Editor** — distraction-free writing canvas with a collapsible file explorer, live search, status filters, and inbox.
-- **Obsidian-style Markdown Editor & Reading View (`⌘E`):**
-  - Formatting toolbar, `Tab` indent, `⌘B`/`⌘I`, `#tags`, code blocks, blockquotes.
-  - **Interactive checklists (`- [ ]` / `- [x]`):** toggle tasks directly in Reading View and save straight to disk.
-  - **Automatic `[[wikilink]]` updates:** renaming a note renames the `.md` file on disk and updates all `[[Old Name]]` links across the entire vault automatically.
+- **Directional Link Flow & Delivery Pulse:**
+  - Calm light pulses glide directionally along active `[[wikilink]]` connections — distinguishing outgoing links from incoming backlinks cleanly without visual noise.
+  - Creating a new link (typing `[[Note]]` or clicking `+ Link with note`) fires an instant optical **delivery burst** from the active note to the target star with a subtle arrival ring.
+  - Hovering any orbiting star — or any `[[wikilink]]` in the editor — highlights the star on the graph and displays its `Next step` in a clean optical readout bar.
+- **Obsidian-Style Markdown Editor & Reading View (`⌘E`):**
+  - Formatting toolbar, `Tab` indent, `⌘B` / `⌘I`, `H1–H6`, ordered & unordered lists, `_italic_`, `~~strikethrough~~`, blockquotes, fenced code blocks with language badges, and full Unicode/Cyrillic `#tags`.
+  - **Interactive checklists (`- [ ]` / `- [x]`):** toggle custom checkboxes directly in Reading View without losing scroll position, with live task & word counters in the header.
+  - **Smart `[[wikilinks]]`:** supports `[[Target|alias]]`, `[[Target#Heading]]`, and `[[Folder/Note]]`. Renaming a note renames the `.md` file on disk and automatically updates all links across the vault.
 - **Pure Monochrome + Restrained Semantic Color:**
-  - Themes: **Obsidian** (dark) and **Paper** (light).
-  - Color modes: **Accents** (subtle warm ember for active work, calm green for completed) or **Pure B&W**.
-- **Bilingual UI (English / Russian):** Defaults to English with a 1-click live switch to Russian inside **View → Language**.
-- **Safe Demo Mode:** Opens with a non-destructive demo constellation so you can explore right away without overwriting your files.
+  - Themes: **Obsidian** (pitch-black dark) and **Paper** (crisp light).
+  - Color modes: **Accents** (restrained warm ember for active work, calm emerald for completed) or **Pure B&W**.
+- **Power-Saving Engine & Data Safety:**
+  - `0%` idle CPU when paused, in Editor mode, or in background tabs; calm ~30 FPS orbital drift scaling smoothly to 60–120 FPS on interaction.
+  - Per-node serialized disk write queues, synchronous save & rename flush on window close, deterministic SHA-256 node IDs, realpath symlink boundary checks, strict CSP, and sandboxed Electron IPC.
+- **Bilingual UI (English / Russian):** Defaults to English with 1-click live switching inside **View → Language**.
+- **Safe Demo Mode:** Launches with a non-destructive demo constellation so you can explore right away without overwriting your notes.
 
 ### Screenshots
 
 <p align="center">
   <img src="docs/screenshots/graph-3d-dark.png" alt="mind-os 3D Orbital Constellation Graph" width="100%" />
   <br />
-  <sub><strong>3D Orbital Graph</strong> — Obsidian dark theme with depth perspective, live wikilink beams, and outer inbox comets</sub>
+  <sub><strong>3D Orbital Graph</strong> — Obsidian dark theme with optical starlight, directional wikilink pulses, and outer inbox comets</sub>
 </p>
 
 | Paper Light Theme · Markdown Editor | Editor Mode · File Explorer & Inbox |
@@ -56,7 +63,10 @@ A minimalist, local-first Markdown knowledge base and project app inspired by Ob
 1. Download the `.dmg` installer from **[GitHub Releases](https://github.com/Alizhan-T/mind-os/releases)** (`arm64` for Apple Silicon M1–M4, `x64` for Intel).
 2. Open the `.dmg` and drag **mind-os** into **Applications**.
 3. *(First launch of an unsigned open-source app)*: if macOS shows a security prompt, right-click **mind-os** in Applications → **Open** (or allow it in **System Settings → Privacy & Security**).
-   If macOS says the app **“is damaged and can’t be opened”** (common for unsigned Apple Silicon builds), run in Terminal: `xattr -cr /Applications/mind-os.app`
+   If macOS says the app **“is damaged and can’t be opened”** (common for unsigned Apple Silicon builds), run in Terminal:
+   ```bash
+   xattr -cr /Applications/mind-os.app
+   ```
 4. Click **.md Folder** (`⌘O`) to open or create your local Markdown vault folder.
 
 #### Windows (Desktop App — recommended)
@@ -66,21 +76,22 @@ A minimalist, local-first Markdown knowledge base and project app inspired by Ob
 
 #### Web / PWA (No download needed — Windows, macOS, iOS, Android)
 - Open **https://alizhan-t.github.io/mind-os/**.
-- **Windows / macOS (Chrome / Edge):** click **Install** in the top-right corner (Chrome/Edge also support opening a real local `.md` folder directly from the browser!).
+- **Windows / macOS (Chrome / Edge):** click **Install** in the top-right corner (Chrome/Edge also support opening real local `.md` folders and subfolders directly from the browser!).
 - **macOS (Safari 14+):** **File → Add to Dock…**
 - **iOS (Safari):** **Share → Add to Home Screen** · **Android (Chrome):** **⋮ → Install app**.
 
-#### Run or Build from Source
+#### Run, Test, or Build from Source
 ```bash
 git clone https://github.com/Alizhan-T/mind-os.git
 cd mind-os
 npm install
+npm test           # run zero-dependency unit tests (node --test)
 npm start          # launch desktop app locally
 npm run dist       # build installer for your OS
 ```
 To publish installers for macOS, Windows, and Linux automatically via GitHub Actions:
 ```bash
-git tag v1.0.0 && git push --tags
+git tag v1.3.0 && git push --tags
 ```
 
 ### Shortcuts
@@ -89,36 +100,44 @@ git tag v1.0.0 && git push --tags
 - `⌘E` — Toggle Edit / Reading view
 - `⌘O` — Open local `.md` vault folder
 - `⌘N` / `N` — New note
-- `⌘K` / `/` — Quick search & create note
+- `⌘K` / `/` — Command palette (`↑` / `↓` navigate, `↵` open or create note)
 - `⌘S` — Save immediately to disk
 - `F` — Focus selected node · `R` — Reset camera · `Space` — Pause motion · `Esc` — Close panel
 
-### Privacy & Data
+### Architecture & Privacy
 
-This repository contains no personal user data. Everything stays 100% local — either as plain `.md` files in your chosen folder on disk or in your browser's `localStorage`.
+- Zero frontend runtime dependencies — pure HTML/CSS/Canvas + shared [vault-utils.js](vault-utils.js) used across Electron ([main.js](main.js)), PWA/Web ([index.html](index.html), [sw.js](sw.js)), and tests ([tests/vault-utils.test.js](tests/vault-utils.test.js)).
+- This repository contains no personal user data. Everything stays 100% local — either as plain `.md` files in your chosen folder on disk or in local storage.
 
 ---
 
 <a id="русский"></a>
 ## Русский
 
-Минималистичное локальное приложение для заметок в Markdown и управления проектами в духе Obsidian — настоящая папка с `.md`-файлами на диске, полноценный Markdown-редактор и 3D/2D орбитальный граф-созвездие.
+Минималистичное локальное приложение для заметок в Markdown и управления проектами в духе Obsidian — настоящая папка с `.md`-файлами на диске, чистый Markdown-редактор и 3D/2D орбитальный граф-созвездие в строгом монохромном стиле.
 
 ### Возможности
 
-- **Настоящая папка с `.md`-файлами (совместимо с Obsidian):** выбери любую папку на Mac или Windows — подойдёт даже уже существующее хранилище Obsidian. Каждая заметка хранится как обычный `.md`-файл со стандартным YAML frontmatter (`status`, `next`), сторонние поля frontmatter сохраняются, а удаление безопасно переносит файл в Корзину.
+- **Настоящая папка с `.md`-файлами (совместимо с Obsidian):** выбери любую папку на macOS, Windows или Linux — подойдёт и уже существующее хранилище Obsidian — с рекурсивной поддержкой подпапок как в десктоп-версии, так и в Chrome/Edge. Каждая заметка хранится как обычный `.md`-файл с YAML frontmatter (`status`, `next`), сторонние поля (включая чужой `status:` через `mind-status:`) и вложенный YAML сохраняются, а удаление безопасно переносит файл в Корзину.
 - **3 режима работы (`⌘1` / `⌘2` / `⌘3`):**
-  - **Граф** — полноэкранное 3D/2D созвездие с кэшируемыми спрайтами свечения (60–120 FPS), глубиной перспективы и перелётом в режиме **Фокус (`F`)**.
-  - **Сплит** — живой 3D/2D граф слева + полноценный редактор справа (новые строки и `[[ссылки]]` сразу появляются на графе).
+  - **Граф** — полноэкранное 3D/2D звёздное созвездие с нативной анимацией запуска Comet Ignition, чёткими звёздными ядрами, отличной читаемостью всех проектов, двусторонней подсветкой с редактором и перелётом в режиме **Фокус (`F`)**.
+  - **Сплит** — живой 3D/2D граф слева + полноценный редактор справа с **интерактивным разделителем ширины** (двойной клик возвращает 50/50).
   - **Редактор** — чистое пространство для письма с боковым проводником файлов, поиском, фильтрами по статусу и входящими.
+- **Направленный поток связей и вспышка «доставки»:**
+  - По активным `[[ссылкам]]` плавно бегут направленные световые импульсы — визуально отличая исходящие связи от входящих обратных ссылок без лишней пестроты.
+  - При создании новой связи (вводом `[[Название]]` или кнопкой `+ ...` в блоке «Связать с заметкой») от текущей заметки к цели выстреливает световая **вспышка доставки** с тонким оптическим кольцом приёма.
+  - Наведение на звезду на графе — или на любую `[[ссылку]]` в тексте — подсвечивает узел на орбите и показывает его `Следующий шаг` в нижней строке.
 - **Markdown-редактор и режим чтения (`⌘E`):**
-  - панель форматирования, отступы `Tab`, `⌘B`/`⌘I`, `#теги`, блоки кода и цитаты;
-  - **интерактивные чеклисты (`- [ ]` / `- [x]`):** галочки можно отмечать прямо в режиме чтения — изменения сразу пишутся в `.md`-файл;
-  - **автообновление `[[ссылок]]`:** при переименовании заметки переименовывается сам `.md`-файл и автоматически обновляются все `[[Старое имя]]` во всём хранилище.
-- **Чистый чёрно-белый стиль + грамотные акценты:**
-  - темы **Обсидиан** (тёмная) и **Бумага** (светлая);
-  - режим цвета **Акценты** (тёплый сигнал для `В работе`, спокойный зелёный для `Готово`) или **Чистый ч/б**.
-- **Двуязычный интерфейс (English / Русский):** по умолчанию открывается на английском (как Obsidian) с переключением на русский в один клик через **View → Language** (**Вид → Язык**).
+  - панель форматирования, отступы `Tab`, `⌘B` / `⌘I`, заголовки `H1–H6`, маркированные и нумерованные списки, `_курсив_`, `~~зачёркивание~~`, цитаты, блоки кода с бейджем языка и полноценные кириллические `#теги` (`#фокус`, `#неделя`);
+  - **интерактивные чеклисты (`- [ ]` / `- [x]`):** кастомные чекбоксы можно отмечать прямо в режиме чтения без сброса прокрутки, со счётчиком задач и слов в шапке;
+  - **умные `[[ссылки]]`:** поддержка `[[Цель|алиас]]`, `[[Цель#Заголовок]]` и `[[Папка/Заметка]]`, а при переименовании переименовывается `.md`-файл и автоматически обновляются все ссылки во всём хранилище.
+- **Чистый чёрно-белый стиль + сдержанные акценты:**
+  - темы **Обсидиан** (глубокая тёмная) и **Бумага** (чистая светлая);
+  - режим цвета **Акценты** (тёплый акцент для `В работе`, спокойный изумрудный для `Готово`) или **Чистый ч/б**.
+- **Энергоэффективность и сохранность данных:**
+  - `0%` нагрузки CPU в режиме Редактора, на паузе или в свёрнутом окне; плавный дрейф ~30 FPS с разгоном до 60–120 FPS при взаимодействии;
+  - последовательные очереди записи на диск по заметкам, синхронное сохранение и переименование при закрытии окна, детерминированные SHA-256 ID (без коллизий на длинных и кириллических путях), проверка симлинков через `realpath`, строгий CSP и изолированный Electron preload.
+- **Двуязычный интерфейс (English / Русский):** по умолчанию открывается на английском с переключением на русский в один клик через **View → Language** (**Вид → Язык**).
 - **Безопасное демо:** при первом запуске открывается демонстрационное созвездие — оно никогда не перезаписывает твои файлы.
 
 ### Скриншоты
@@ -127,7 +146,7 @@ This repository contains no personal user data. Everything stays 100% local — 
 | :---: | :---: |
 | ![3D-граф в тёмной теме Обсидиан](docs/screenshots/graph-3d-dark.png) | ![Режим Сплит в светлой теме Бумага](docs/screenshots/split-light.png) |
 
-| Режим Редактор · Проводник и Входящие | Сплит · Режим чтения и обратные ссылки |
+| Режим Редактор · Проводник и Входящие | Сплит · Поток связей и режим чтения |
 | :---: | :---: |
 | ![Режим Редактор с проводником файлов](docs/screenshots/editor-dark.png) | ![Режим Сплит в тёмной теме Обсидиан](docs/screenshots/split-dark.png) |
 
@@ -137,7 +156,10 @@ This repository contains no personal user data. Everything stays 100% local — 
 1. Скачай `.dmg` из раздела **[GitHub Releases](https://github.com/Alizhan-T/mind-os/releases)** (`arm64` для Apple Silicon M1–M4, `x64` для Intel).
 2. Открой `.dmg` и перетащи **mind-os** в папку **Программы (Applications)**.
 3. *(При первом запуске неподписанного open-source приложения)*: если macOS покажет предупреждение безопасности, нажми правой кнопкой по **mind-os** в Программах → **Открыть** (или разреши в **Системные настройки → Конфиденциальность и безопасность**).
-   Если macOS пишет, что приложение **«повреждено»** (так бывает с неподписанными сборками на Apple Silicon), выполни в Терминале: `xattr -cr /Applications/mind-os.app`
+   Если macOS пишет, что приложение **«повреждено»** (так бывает с неподписанными сборками на Apple Silicon), выполни в Терминале:
+   ```bash
+   xattr -cr /Applications/mind-os.app
+   ```
 4. Нажми **«Папка .md»** (`⌘O`), чтобы выбрать или создать папку хранилища на диске.
 
 #### Windows (десктопное приложение — рекомендуется)
@@ -147,21 +169,22 @@ This repository contains no personal user data. Everything stays 100% local — 
 
 #### Веб-версия / PWA (без скачивания — Windows, macOS, iOS, Android)
 - Открой **https://alizhan-t.github.io/mind-os/**.
-- **Windows / macOS (Chrome / Edge):** нажми **«Установить»** в правом верхнем углу (в Chrome/Edge прямо из браузера тоже можно открыть реальную локальную папку `.md`).
+- **Windows / macOS (Chrome / Edge):** нажми **«Установить»** в правом верхнем углу (в Chrome/Edge прямо из браузера тоже можно открыть реальную локальную папку `.md` вместе с подпапками).
 - **macOS (Safari 14+):** **Файл → Добавить в Dock…**
 - **iOS (Safari):** **Поделиться → На экран «Домой»** · **Android (Chrome):** **⋮ → Установить приложение**.
 
-#### Запуск и сборка из исходников
+#### Запуск, тесты и сборка из исходников
 ```bash
 git clone https://github.com/Alizhan-T/mind-os.git
 cd mind-os
 npm install
+npm test           # запустить юнит-тесты без внешних зависимостей (node --test)
 npm start          # запустить десктоп-приложение локально
 npm run dist       # собрать установщик под свою систему
 ```
 Автосборка установщиков для macOS, Windows и Linux в GitHub Releases запускается по тегу:
 ```bash
-git tag v1.0.0 && git push --tags
+git tag v1.3.0 && git push --tags
 ```
 
 ### Горячие клавиши
@@ -170,13 +193,14 @@ git tag v1.0.0 && git push --tags
 - `⌘E` — переключить Правку / Чтение
 - `⌘O` — открыть папку хранилища `.md`
 - `⌘N` / `N` — новая заметка
-- `⌘K` / `/` — быстрый поиск и создание заметки
+- `⌘K` / `/` — палитра команд (`↑` / `↓` выбор, `↵` открыть или создать заметку)
 - `⌘S` — сохранить на диск
 - `F` — фокус на узле · `R` — сброс камеры · `Space` — пауза · `Esc` — закрыть панель
 
-### Приватность и данные
+### Архитектура и приватность
 
-В репозитории нет личных данных. Все заметки хранятся только у тебя — в виде обычных `.md`-файлов в выбранной папке на диске (или локально в браузере в веб-версии).
+- Ноль сторонних фронтенд-библиотек — чистый HTML/CSS/Canvas + общий модуль [vault-utils.js](vault-utils.js) для Electron ([main.js](main.js)), веб/PWA ([index.html](index.html), [sw.js](sw.js)) и юнит-тестов ([tests/vault-utils.test.js](tests/vault-utils.test.js)).
+- В репозитории нет личных данных. Все заметки хранятся на 100% локально — в виде обычных `.md`-файлов в выбранной папке на диске или в локальном хранилище.
 
 ---
 
