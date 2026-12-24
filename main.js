@@ -2,12 +2,21 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+const { pathToFileURL } = require('url');
 const fsp = fs.promises;
+const {
+  sanitizeFileName,
+  parseMarkdownNote,
+  serializeMarkdownNote,
+  parseInboxMd,
+  serializeInboxMd
+} = require('./vault-utils.js');
 
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'mind-os-config.json');
 const INBOX_FILE = '_inbox.md';
 const IGNORED_DIRS = new Set(['.obsidian', '.git', '.trash', 'node_modules', '.DS_Store']);
-const VALID_STATUSES = new Set(['work', 'idea', 'pause', 'done']);
+const MAX_VAULT_FILES = 1500;
 
 let mainWindow = null;
 let currentVaultDir = null;
@@ -31,21 +40,38 @@ function saveConfig(patch) {
 }
 
 // ---------------- Path Safety ----------------
+function resolveRealOrNearest(targetPath) {
+  let cur = path.resolve(targetPath);
+  const trailing = [];
+  while (!fs.existsSync(cur)) {
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    trailing.unshift(path.basename(cur));
+    cur = parent;
+  }
+  try {
+    const baseReal = fs.existsSync(cur) ? fs.realpathSync(cur) : cur;
+    return trailing.length ? path.join(baseReal, ...trailing) : baseReal;
+  } catch {
+    return path.resolve(targetPath);
+  }
+}
+
 function isInsideVault(vaultDir, targetPath) {
   if (!vaultDir || !targetPath) return false;
-  const root = path.resolve(vaultDir);
-  const full = path.resolve(targetPath);
+  let root;
+  try {
+    root = fs.existsSync(vaultDir) ? fs.realpathSync(vaultDir) : path.resolve(vaultDir);
+  } catch {
+    root = path.resolve(vaultDir);
+  }
+  const full = resolveRealOrNearest(targetPath);
   const rel = path.relative(root, full);
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
-function sanitizeFileName(name) {
-  const cleaned = String(name || 'Untitled')
-    .replace(/[\\/:*?"<>|\r\n]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/^\.+/, '')
-    .trim();
-  return (cleaned || 'Untitled').slice(0, 120);
+function makeNodeId(relPath) {
+  return 'f_' + crypto.createHash('sha256').update(String(relPath || ''), 'utf8').digest('base64url').slice(0, 20);
 }
 
 function toPosixRel(vaultDir, absPath) {
@@ -55,104 +81,6 @@ function toPosixRel(vaultDir, absPath) {
 function fromPosixRel(vaultDir, relPath) {
   const parts = String(relPath || '').split('/').filter(Boolean);
   return path.join(vaultDir, ...parts);
-}
-
-// ---------------- YAML Frontmatter Parser / Serializer ----------------
-function parseMarkdownNote(raw, relPath) {
-  const text = String(raw || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-  let frontmatterRaw = '';
-  let body = text;
-  let status = 'idea';
-  let next = '';
-  let ph = null;
-  let extraLines = [];
-
-  const fmMatch = text.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
-  if (fmMatch) {
-    frontmatterRaw = fmMatch[1];
-    body = text.slice(fmMatch[0].length).replace(/^\n/, '');
-    for (const line of frontmatterRaw.split('\n')) {
-      const m = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
-      if (!m) {
-        if (line.trim()) extraLines.push(line);
-        continue;
-      }
-      const key = m[1].toLowerCase();
-      let val = m[2].trim();
-      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-        val = val.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, '\\');
-      }
-      if (key === 'mind-status' && VALID_STATUSES.has(val.toLowerCase())) {
-        status = val.toLowerCase();
-      } else if (key === 'status' && VALID_STATUSES.has(val.toLowerCase()) && !/^\s*mind-status\s*:/im.test(frontmatterRaw)) {
-        status = val.toLowerCase();
-      } else if (key === 'next') {
-        next = val;
-      } else if (key === 'ph') {
-        const num = Number(val);
-        if (Number.isFinite(num)) ph = num;
-      } else {
-        extraLines.push(line);
-      }
-    }
-  }
-
-  const baseName = path.basename(relPath, '.md');
-  return {
-    id: 'f_' + Buffer.from(relPath, 'utf8').toString('base64url').slice(0, 32),
-    filePath: relPath,
-    name: baseName,
-    status,
-    next,
-    ph,
-    notes: body,
-    extraFrontmatter: extraLines.join('\n')
-  };
-}
-
-function serializeMarkdownNote(note) {
-  const fm = [];
-  const status = VALID_STATUSES.has(note.status) ? note.status : 'idea';
-  // If the note already has its own status property (e.g. status: draft), keep it and store ours separately
-  const foreignStatus = /^\s*status\s*:/im.test(String(note.extraFrontmatter || ''));
-  fm.push(`${foreignStatus ? 'mind-status' : 'status'}: ${status}`);
-  if (note.next && String(note.next).trim()) {
-    const escaped = String(note.next).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, ' ').trim();
-    fm.push(`next: "${escaped}"`);
-  }
-  if (Number.isFinite(note.ph)) {
-    fm.push(`ph: ${Number(note.ph).toFixed(4)}`);
-  }
-  if (note.extraFrontmatter && String(note.extraFrontmatter).trim()) {
-    for (const line of String(note.extraFrontmatter).split('\n')) {
-      if (line.trim()) fm.push(line);
-    }
-  }
-  const body = String(note.notes ?? '').replace(/\r\n/g, '\n');
-  return `---\n${fm.join('\n')}\n---\n\n${body}`;
-}
-
-function parseInboxMd(raw) {
-  const items = [];
-  let idx = 0;
-  for (const line of String(raw || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n')) {
-    if (/^\s*[-*]\s*\[[xX]\]/.test(line)) continue; // checked = processed
-    const m = line.match(/^\s*[-*]\s*(?:\[\s\]\s*)?(.+)$/);
-    if (m && m[1].trim()) {
-      items.push({ id: `in_${idx++}_${Math.random().toString(36).slice(2, 6)}`, t: m[1].trim() });
-    }
-  }
-  return items;
-}
-
-function serializeInboxMd(items) {
-  const lines = [currentLang === 'ru' ? '# Входящие' : '# Inbox', ''];
-  for (const item of items || []) {
-    const t = String(item?.t || '').replace(/\r?\n/g, ' ').trim();
-    if (t) lines.push(`- [ ] ${t}`);
-  }
-  lines.push('');
-  return lines.join('\n');
 }
 
 // ---------------- Vault Directory Scanning ----------------
@@ -178,11 +106,13 @@ async function collectMarkdownFiles(rootDir, currentDir = rootDir, depth = 0) {
 async function readVault(vaultDir) {
   if (!vaultDir || !fs.existsSync(vaultDir)) return null;
   const files = await collectMarkdownFiles(vaultDir);
+  const totalFiles = files.length;
+  const truncated = totalFiles > MAX_VAULT_FILES;
   const nodes = [];
-  for (const f of files.slice(0, 600)) {
+  for (const f of files.slice(0, MAX_VAULT_FILES)) {
     try {
       const raw = await fsp.readFile(f.abs, 'utf8');
-      nodes.push(parseMarkdownNote(raw, f.rel));
+      nodes.push(parseMarkdownNote(raw, f.rel, makeNodeId(f.rel)));
     } catch {}
   }
 
@@ -198,11 +128,13 @@ async function readVault(vaultDir) {
     vaultPath: vaultDir,
     vaultName: path.basename(vaultDir),
     nodes,
-    inbox
+    inbox,
+    totalFiles,
+    truncated
   };
 }
 
-async function pickUniqueFilePath(vaultDir, folderRel, desiredName, ignoreAbs = null) {
+function pickUniqueFilePathSync(vaultDir, folderRel, desiredName, ignoreAbs = null) {
   const safeBase = sanitizeFileName(desiredName);
   const dirAbs = folderRel ? fromPosixRel(vaultDir, folderRel) : vaultDir;
   let candidate = path.join(dirAbs, `${safeBase}.md`);
@@ -212,6 +144,10 @@ async function pickUniqueFilePath(vaultDir, folderRel, desiredName, ignoreAbs = 
     n++;
   }
   return candidate;
+}
+
+async function pickUniqueFilePath(vaultDir, folderRel, desiredName, ignoreAbs = null) {
+  return pickUniqueFilePathSync(vaultDir, folderRel, desiredName, ignoreAbs);
 }
 
 // ---------------- IPC Handlers ----------------
@@ -252,14 +188,44 @@ function registerIpc() {
   // Synchronous save used when the window is closing, so the last keystrokes are never lost
   ipcMain.on('vault:write-note-sync', (ev, note) => {
     try {
-      if (!currentVaultDir || !note || !note.filePath) throw new Error('skip');
-      const absPath = fromPosixRel(currentVaultDir, note.filePath);
+      if (!currentVaultDir || !note) throw new Error('skip');
+      const absPath = note.filePath
+        ? fromPosixRel(currentVaultDir, note.filePath)
+        : pickUniqueFilePathSync(currentVaultDir, '', note.name || 'Untitled');
       if (!isInsideVault(currentVaultDir, absPath) || !absPath.toLowerCase().endsWith('.md')) throw new Error('bad path');
       fs.mkdirSync(path.dirname(absPath), { recursive: true });
       fs.writeFileSync(absPath, serializeMarkdownNote(note), 'utf8');
       ev.returnValue = true;
     } catch {
       ev.returnValue = false;
+    }
+  });
+
+  ipcMain.on('vault:rename-note-sync', (ev, payload) => {
+    try {
+      const { oldFilePath, newName, note } = payload || {};
+      if (!currentVaultDir || !newName) throw new Error('skip');
+      const oldAbs = oldFilePath ? fromPosixRel(currentVaultDir, oldFilePath) : null;
+      if (oldAbs && (!isInsideVault(currentVaultDir, oldAbs) || !oldAbs.toLowerCase().endsWith('.md'))) {
+        throw new Error('bad src');
+      }
+      const folderRel = oldFilePath ? path.posix.dirname(oldFilePath) : '';
+      const cleanFolder = folderRel === '.' ? '' : folderRel;
+      const targetAbs = pickUniqueFilePathSync(currentVaultDir, cleanFolder, newName, oldAbs);
+      if (!isInsideVault(currentVaultDir, targetAbs)) throw new Error('bad target');
+      fs.mkdirSync(path.dirname(targetAbs), { recursive: true });
+      if (oldAbs && fs.existsSync(oldAbs) && path.resolve(oldAbs) !== path.resolve(targetAbs)) {
+        fs.renameSync(oldAbs, targetAbs);
+      }
+      if (note) {
+        fs.writeFileSync(targetAbs, serializeMarkdownNote(note), 'utf8');
+      }
+      ev.returnValue = {
+        filePath: toPosixRel(currentVaultDir, targetAbs),
+        name: path.basename(targetAbs, '.md')
+      };
+    } catch {
+      ev.returnValue = null;
     }
   });
 
@@ -324,13 +290,14 @@ function registerIpc() {
   ipcMain.handle('vault:write-inbox', async (_ev, inboxItems) => {
     if (!currentVaultDir) return false;
     const inboxPath = path.join(currentVaultDir, INBOX_FILE);
+    const heading = currentLang === 'ru' ? 'Входящие' : 'Inbox';
     if (!inboxItems || inboxItems.length === 0) {
       if (fs.existsSync(inboxPath)) {
-        await fsp.writeFile(inboxPath, serializeInboxMd([]), 'utf8');
+        await fsp.writeFile(inboxPath, serializeInboxMd([], heading), 'utf8');
       }
       return true;
     }
-    await fsp.writeFile(inboxPath, serializeInboxMd(inboxItems), 'utf8');
+    await fsp.writeFile(inboxPath, serializeInboxMd(inboxItems, heading), 'utf8');
     return true;
   });
 
@@ -441,7 +408,9 @@ function createWindow() {
     }
   });
 
-  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  const appIndexPath = path.join(__dirname, 'index.html');
+  const appIndexUrl = pathToFileURL(appIndexPath).href;
+  mainWindow.loadFile(appIndexPath);
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
@@ -449,7 +418,7 @@ function createWindow() {
   });
 
   mainWindow.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith('file://')) {
+    if (url !== appIndexUrl) {
       e.preventDefault();
       if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     }

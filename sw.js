@@ -1,8 +1,9 @@
 // mind-os — service worker: stale-while-revalidate offline cache
-const CACHE = 'mind-os-v12';
+const CACHE = 'mind-os-v13';
 const ASSETS = [
   './',
   './index.html',
+  './vault-utils.js',
   './manifest.json',
   './favicon.svg',
   './icon-192.png',

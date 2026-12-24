@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('mindDesktop', {
   writeNote: note => ipcRenderer.invoke('vault:write-note', note),
   writeNoteSync: note => ipcRenderer.sendSync('vault:write-note-sync', note),
   renameNote: payload => ipcRenderer.invoke('vault:rename-note', payload),
+  renameNoteSync: payload => ipcRenderer.sendSync('vault:rename-note-sync', payload),
   deleteNote: relPath => ipcRenderer.invoke('vault:delete-note', relPath),
   writeInbox: inbox => ipcRenderer.invoke('vault:write-inbox', inbox),
   revealFile: relPath => ipcRenderer.invoke('vault:reveal', relPath),
