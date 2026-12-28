@@ -12,6 +12,7 @@ function loadMainWithFakeElectron({ messageBoxResponse = 1 } = {}) {
   const syncHandlers = new Map();
   const sent = [];
   const asked = [];
+  const menus = [];
   let readyCb = null;
 
   class FakeWindow {
@@ -45,7 +46,7 @@ function loadMainWithFakeElectron({ messageBoxResponse = 1 } = {}) {
       handle: (ch, fn) => handlers.set(ch, fn),
       on: (ch, fn) => syncHandlers.set(ch, fn)
     },
-    Menu: { buildFromTemplate: () => ({}), setApplicationMenu() {} },
+    Menu: { buildFromTemplate: t => { menus.push(t); return {}; }, setApplicationMenu() {} },
     shell: { trashItem: async p => fs.unlinkSync(p), showItemInFolder() {}, openPath: async () => '', openExternal() {} }
   };
 
@@ -69,7 +70,12 @@ function loadMainWithFakeElectron({ messageBoxResponse = 1 } = {}) {
     await invoke('vault:close');
     fs.rmSync(tmp, { recursive: true, force: true });
   };
-  return { vault, invoke, invokeSync, sent, asked, cleanup };
+  const menuItem = label => {
+    const t = menus[menus.length - 1] || [];
+    for (const top of t) for (const it of (top.submenu || [])) if (it.label === label) return it;
+    return null;
+  };
+  return { vault, invoke, invokeSync, sent, asked, menus, menuItem, cleanup };
 }
 
 module.exports = { loadMainWithFakeElectron };

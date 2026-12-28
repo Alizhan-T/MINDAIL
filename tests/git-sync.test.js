@@ -114,7 +114,7 @@ test('a note deleted on one side but edited on the other is kept', { skip: !hasG
   }
 });
 
-test('an empty remote gets the first push; a folder without a remote just commits', { skip: !hasGit }, async () => {
+test('an empty remote gets the first push; a folder without a remote is left alone', { skip: !hasGit }, async () => {
   const s = setup({ seed: false });
   try {
     fs.writeFileSync(path.join(s.vault, 'First.md'), 'first\n');
@@ -129,7 +129,62 @@ test('an empty remote gets the first push; a folder without a remote just commit
     fs.writeFileSync(path.join(solo, 'A.md'), 'a\n');
     const r2 = await syncVault(solo);
     assert.equal(r2.skipped, 'no-remote');
-    assert.equal(r2.committed, true, 'committed with a fallback identity');
+    assert.equal(r2.committed, false, 'nothing is committed when there is nowhere to sync');
+    assert.equal(run(solo, 'status', '--porcelain'), '?? A.md');
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('a binary file changed on both sides is kept byte for byte as the conflict copy', { skip: !hasGit }, async () => {
+  const s = setup();
+  try {
+    const bytes = n => Buffer.from(Array.from({ length: 256 }, (_, i) => (i * n) & 255));
+    fs.mkdirSync(path.join(s.other, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(s.other, 'assets', 'map.png'), bytes(1));
+    run(s.other, 'add', '-A'); run(s.other, 'commit', '-q', '-m', 'add image'); run(s.other, 'push', '-q', 'origin', 'main');
+    await syncVault(s.vault);
+    // both sides replace the image before the next sync
+    fs.writeFileSync(path.join(s.other, 'assets', 'map.png'), bytes(3));
+    run(s.other, 'add', '-A'); run(s.other, 'commit', '-q', '-m', 'phone image'); run(s.other, 'push', '-q', 'origin', 'main');
+    fs.writeFileSync(path.join(s.vault, 'assets', 'map.png'), bytes(7));
+    const r = await syncVault(s.vault);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.conflicts.length, 1);
+    assert.match(r.conflicts[0], /^assets\/map \(conflict .+\)\.png$/);
+    assert.ok(fs.readFileSync(path.join(s.vault, 'assets', 'map.png')).equals(bytes(7)), 'local image untouched');
+    assert.ok(fs.readFileSync(path.join(s.vault, r.conflicts[0])).equals(bytes(3)), 'other version kept exactly');
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('only notes and already-tracked files are sent: a stray .env stays local', { skip: !hasGit }, async () => {
+  const s = setup();
+  try {
+    fs.writeFileSync(path.join(s.vault, '.env'), 'TOKEN=secret\n');
+    fs.writeFileSync(path.join(s.vault, 'download.zip'), 'zip');
+    fs.mkdirSync(path.join(s.vault, 'Projects'));
+    fs.writeFileSync(path.join(s.vault, 'Projects', 'Deep.md'), 'deep note\n');
+    const r = await syncVault(s.vault);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const pushed = run(s.root, `--git-dir=${s.remote}`, 'ls-tree', '-r', '--name-only', 'main').split('\n');
+    assert.ok(pushed.includes('Projects/Deep.md'), 'notes in subfolders are sent');
+    assert.ok(!pushed.includes('.env') && !pushed.includes('download.zip'), `nothing else is sent: ${pushed}`);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test('a failing git add is reported as an error with git\'s message', { skip: !hasGit }, async () => {
+  const s = setup();
+  try {
+    fs.writeFileSync(path.join(s.vault, 'Plan.md'), 'changed\n');
+    fs.writeFileSync(path.join(s.vault, '.git', 'index.lock'), ''); // another git process "holds" the index
+    const r = await syncVault(s.vault);
+    assert.equal(r.ok, false);
+    assert.equal(r.error, 'add');
+    assert.match(r.detail, /index\.lock/);
   } finally {
     s.cleanup();
   }
@@ -190,5 +245,32 @@ test('main.js: a Git vault asks once, then pulls notes pushed elsewhere and push
   } finally {
     await h.cleanup();
     s.cleanup();
+  }
+});
+
+test('main.js: "Sync with GitHub" is only available for a repository with a remote', { skip: !hasGit }, async () => {
+  process.env.MINDOS_GIT_SYNC_MS = '3600000';
+  const { loadMainWithFakeElectron } = require('./helpers/fake-electron.js');
+  const h = loadMainWithFakeElectron({ messageBoxResponse: 0 });
+  try {
+    run(h.vault, 'init', '-q', '-b', 'main'); // local repo, no remote
+    fs.writeFileSync(path.join(h.vault, 'A.md'), 'a\n');
+    await h.invoke('vault:pick');
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(h.asked.length, 0, 'no question without a remote');
+    assert.equal(h.menuItem('Sync with GitHub').enabled, false);
+    assert.equal(h.menuItem('Sync Now').enabled, false);
+    assert.equal(run(h.vault, 'status', '--porcelain'), '?? A.md', 'nothing committed');
+
+    const bare = path.join(path.dirname(h.vault), 'remote.git');
+    run(path.dirname(h.vault), 'init', '-q', '--bare', '-b', 'main', bare);
+    run(h.vault, 'remote', 'add', 'origin', bare);
+    await h.invoke('vault:pick');
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(h.asked.length, 1, 'asked once now that there is a remote');
+    assert.equal(h.menuItem('Sync with GitHub').enabled, true);
+    assert.equal(h.menuItem('Sync with GitHub').checked, true);
+  } finally {
+    await h.cleanup();
   }
 });

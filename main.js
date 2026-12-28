@@ -268,6 +268,7 @@ let gitSyncAgain = false;
 let gitLastSyncAt = 0;
 let gitLastErrorReason = null;
 let gitQuitSynced = false;
+let gitRemoteKnown = { dir: null, has: false }; // whether the open vault has a remote to sync with
 
 function gitSyncEnabledFor(dir) {
   const cfg = loadConfig();
@@ -352,7 +353,13 @@ function startGitSync(dir) {
 // First time a Git-backed vault is opened: ask once whether to sync it, and remember the answer
 async function offerGitSync(dir) {
   try {
-    if (!isGitRepo(dir) || !(await hasRemote(dir))) return;
+    const has = isGitRepo(dir) && (await hasRemote(dir));
+    gitRemoteKnown = { dir, has };
+    if (!has) {
+      stopGitSync();
+      buildMenu();
+      return;
+    }
     if (!gitSyncDecided(dir) && mainWindow && !mainWindow.isDestroyed() && dialog.showMessageBox) {
       const ru = currentLang === 'ru';
       const { response } = await dialog.showMessageBox(mainWindow, {
@@ -362,8 +369,8 @@ async function offerGitSync(dir) {
         cancelId: 1,
         message: ru ? 'Эта папка — Git-репозиторий. Синхронизировать её с GitHub автоматически?' : 'This folder is a Git repository. Keep it in sync with GitHub automatically?',
         detail: ru
-          ? 'mind-os будет раз в минуту забирать новые заметки и отправлять твои правки (git commit и push). Если заметку изменили в двух местах, ничего не перезапишется: вторая версия сохранится рядом. Выключить можно в меню Файл.'
-          : 'mind-os will fetch new notes every minute and send your edits (git commit and push). If a note changed in two places, nothing is overwritten: the other version is kept next to it. You can turn this off in the File menu.'
+          ? 'mind-os будет раз в минуту забирать новые заметки и отправлять твои правки (git commit и push). Отправляются только заметки (.md) и файлы, которые уже есть в репозитории; другие новые файлы в папке сами не уходят. Если заметку изменили в двух местах, ничего не перезапишется: вторая версия сохранится рядом. Выключить можно в меню Файл.'
+          : 'mind-os will fetch new notes every minute and send your edits (git commit and push). Only notes (.md) and files already in the repository are sent; other new files in the folder are never added on their own. If a note changed in two places, nothing is overwritten: the other version is kept next to it. You can turn this off in the File menu.'
       });
       if (currentVaultDir !== dir) return;
       setGitSync(dir, response === 0);
@@ -535,6 +542,7 @@ function registerIpc() {
   ipcMain.handle('vault:close', async () => {
     stopWatcher();
     stopGitSync();
+    gitRemoteKnown = { dir: null, has: false };
     knownHashes.clear();
     knownStats.clear();
     currentVaultDir = null;
@@ -727,7 +735,7 @@ function buildMenu() {
           label: L('Sync with GitHub', 'Синхронизация с GitHub'),
           type: 'checkbox',
           checked: gitSyncEnabledFor(currentVaultDir),
-          enabled: !!currentVaultDir && isGitRepo(currentVaultDir),
+          enabled: !!currentVaultDir && gitRemoteKnown.dir === currentVaultDir && gitRemoteKnown.has,
           click: item => {
             if (!currentVaultDir) return;
             setGitSync(currentVaultDir, item.checked);
@@ -738,7 +746,7 @@ function buildMenu() {
         {
           label: L('Sync Now', 'Синхронизировать сейчас'),
           accelerator: 'CmdOrCtrl+Shift+S',
-          enabled: gitSyncEnabledFor(currentVaultDir),
+          enabled: gitSyncEnabledFor(currentVaultDir) && gitRemoteKnown.dir === currentVaultDir && gitRemoteKnown.has,
           click: () => runGitSync({ manual: true })
         },
         { type: 'separator' },

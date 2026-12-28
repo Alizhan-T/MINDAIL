@@ -19,13 +19,15 @@ function gitEnv() {
   };
 }
 
-function git(cwd, args, { timeout = 60000, input = null } = {}) {
+// binary: true returns stdout as a Buffer (for file contents that may not be text)
+function git(cwd, args, { timeout = 60000, input = null, binary = false } = {}) {
   return new Promise(resolve => {
-    const child = execFile('git', args, { cwd, env: gitEnv(), timeout, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
+    const opts = { cwd, env: gitEnv(), timeout, maxBuffer: 64 * 1024 * 1024, encoding: binary ? 'buffer' : 'utf8' };
+    const child = execFile('git', args, opts, (err, stdout, stderr) => {
       resolve({
         code: err ? (typeof err.code === 'number' ? err.code : 1) : 0,
         missing: !!(err && err.code === 'ENOENT'),
-        stdout: String(stdout || ''),
+        stdout: binary ? (Buffer.isBuffer(stdout) ? stdout : Buffer.alloc(0)) : String(stdout || ''),
         stderr: String(stderr || '')
       });
     });
@@ -71,6 +73,26 @@ function explain(stderr) {
 }
 
 /**
+ * Stages what mind-os is responsible for: changes to files Git already tracks (edits, renames,
+ * deletions) and new notes (*.md). Other new files in the folder, like a stray .env or a download,
+ * are never added on their own; add them with git yourself if you want them synced.
+ */
+async function stageNotes(dir) {
+  const tracked = await git(dir, ['add', '-u']);
+  if (tracked.code !== 0) return { ok: false, stderr: tracked.stderr };
+  const notes = await git(dir, ['add', '--', '*.md', '.gitignore']);
+  if (notes.code !== 0 && !/did not match any files/i.test(notes.stderr)) return { ok: false, stderr: notes.stderr };
+  if (notes.code !== 0) {
+    // ".gitignore" missing makes the whole pathspec fail: add notes on their own
+    const onlyNotes = await git(dir, ['add', '--', '*.md']);
+    if (onlyNotes.code !== 0 && !/did not match any files/i.test(onlyNotes.stderr)) return { ok: false, stderr: onlyNotes.stderr };
+  }
+  const diff = await git(dir, ['diff', '--cached', '--quiet']);
+  if (diff.code > 1) return { ok: false, stderr: diff.stderr };
+  return { ok: true, changed: diff.code === 1 };
+}
+
+/**
  * One sync round: commit local changes, fetch, merge the remote, push.
  * On a conflict the local version stays in the file and the remote version is saved next to it
  * as "<name> (<conflictWord> <date>).md", so nothing is lost; then the merge is committed and pushed.
@@ -83,22 +105,24 @@ async function syncVault(dir, { commitMessage = 'mind-os: update notes', conflic
   const version = await git(dir, ['--version'], { timeout: 10000 });
   if (version.missing || version.code !== 0) return { ...result, ok: false, error: 'git-missing', reason: 'git-missing' };
 
+  // Without a remote there is nothing to sync with, so don't commit anything either
+  if (!(await hasRemote(dir))) return { ...result, skipped: 'no-remote' };
+
+  // symbolic-ref also works in a fresh repository with no commits yet; it fails on a detached HEAD
+  const branchR = await git(dir, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
+  const branch = branchR.stdout.trim();
+  if (branchR.code !== 0 || !branch) return { ...result, ok: false, error: 'no-branch', reason: 'other' };
+
   // Commit what changed locally. Use the repo's own identity; fall back to a neutral one if none is set.
   const who = await git(dir, ['config', 'user.name']);
   const idArgs = who.stdout.trim() ? [] : ['-c', `user.name=${author?.name || 'mind-os'}`, '-c', `user.email=${author?.email || 'mind-os@localhost'}`];
-  const status = await git(dir, ['status', '--porcelain']);
-  if (status.code !== 0) return { ...result, ok: false, error: 'status', reason: explain(status.stderr) };
-  if (status.stdout.trim()) {
-    await git(dir, ['add', '-A']);
+  const staged = await stageNotes(dir);
+  if (!staged.ok) return { ...result, ok: false, error: 'add', reason: explain(staged.stderr), detail: staged.stderr.trim().slice(0, 300) };
+  if (staged.changed) {
     const c = await git(dir, [...idArgs, 'commit', '-q', '-m', commitMessage]);
-    if (c.code !== 0 && !/nothing to commit/i.test(c.stdout + c.stderr)) return { ...result, ok: false, error: 'commit', reason: explain(c.stderr) };
-    result.committed = c.code === 0;
+    if (c.code !== 0) return { ...result, ok: false, error: 'commit', reason: explain(c.stderr), detail: c.stderr.trim().slice(0, 300) };
+    result.committed = true;
   }
-
-  const branchR = await git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']);
-  const branch = branchR.stdout.trim();
-  if (branchR.code !== 0 || !branch || branch === 'HEAD') return { ...result, ok: false, error: 'no-branch', reason: 'other' };
-  if (!(await hasRemote(dir))) return { ...result, skipped: 'no-remote' };
 
   const fetched = await git(dir, ['fetch', '--quiet', 'origin']);
   if (fetched.code !== 0) return { ...result, ok: false, error: 'fetch', reason: explain(fetched.stderr) };
@@ -129,12 +153,12 @@ async function syncVault(dir, { commitMessage = 'mind-os: update notes', conflic
       }
       for (const rel of unmerged) {
         const abs = path.join(dir, ...rel.split('/'));
-        const theirs = await git(dir, ['show', `${remoteRef}:${rel}`]);
-        const ours = await git(dir, ['show', `HEAD:${rel}`]);
+        const theirs = await git(dir, ['show', `${remoteRef}:${rel}`], { binary: true });
+        const ours = await git(dir, ['show', `HEAD:${rel}`], { binary: true });
         if (theirs.code === 0 && ours.code === 0) {
-          // Both changed it: keep ours in place, theirs as a copy
+          // Both changed it: keep ours in place, theirs as a byte-exact copy (works for images too)
           const copyAbs = uniqueSibling(abs, `${conflictWord} ${stamp()}`);
-          fs.writeFileSync(copyAbs, theirs.stdout, 'utf8');
+          fs.writeFileSync(copyAbs, theirs.stdout);
           await git(dir, ['checkout', '--ours', '--', rel]);
           result.conflicts.push(path.relative(dir, copyAbs).split(path.sep).join('/'));
         } else if (theirs.code === 0) {
@@ -159,4 +183,4 @@ async function syncVault(dir, { commitMessage = 'mind-os: update notes', conflic
   return result;
 }
 
-module.exports = { git, isGitRepo, hasRemote, syncVault, explain };
+module.exports = { git, isGitRepo, hasRemote, stageNotes, syncVault, explain };
