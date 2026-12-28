@@ -274,3 +274,22 @@ test('main.js: "Sync with GitHub" is only available for a repository with a remo
     await h.cleanup();
   }
 });
+
+test('resolving a conflict does not pick up stray files either', { skip: !hasGit }, async () => {
+  const s = setup();
+  try {
+    s.pushFromOther('Plan.md', '---\nstatus: work\n---\n\nphone\n');
+    fs.writeFileSync(path.join(s.vault, 'Plan.md'), '---\nstatus: work\n---\n\nmac\n');
+    fs.writeFileSync(path.join(s.vault, '.env'), 'TOKEN=secret\n');
+    fs.writeFileSync(path.join(s.vault, 'scratch.txt'), 'draft\n');
+    const r = await syncVault(s.vault);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.conflicts.length, 1);
+    const pushed = run(s.root, `--git-dir=${s.remote}`, 'ls-tree', '-r', '--name-only', 'main').split('\n');
+    assert.ok(pushed.includes(r.conflicts[0]), 'the conflict copy is pushed');
+    assert.ok(!pushed.includes('.env') && !pushed.includes('scratch.txt'), `stray files stay local: ${pushed}`);
+    assert.match(run(s.vault, 'status', '--porcelain'), /\?\? \.env/);
+  } finally {
+    s.cleanup();
+  }
+});
