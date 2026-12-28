@@ -1,5 +1,5 @@
 // mind-os — service worker: stale-while-revalidate offline cache
-const CACHE = 'mind-os-v15';
+const CACHE = 'mind-os-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -9,7 +9,16 @@ const ASSETS = [
   './icon-192.png',
   './icon-512.png',
   './icon-maskable.png',
-  './apple-touch-icon.png'
+  './apple-touch-icon.png',
+  './fonts/fonts.css',
+  './fonts/inter-latin-wght-normal.woff2',
+  './fonts/inter-latin-ext-wght-normal.woff2',
+  './fonts/inter-cyrillic-wght-normal.woff2',
+  './fonts/inter-cyrillic-ext-wght-normal.woff2',
+  './fonts/jetbrains-mono-latin-wght-normal.woff2',
+  './fonts/jetbrains-mono-latin-ext-wght-normal.woff2',
+  './fonts/jetbrains-mono-cyrillic-wght-normal.woff2',
+  './fonts/jetbrains-mono-cyrillic-ext-wght-normal.woff2'
 ];
 
 self.addEventListener('install', event => {

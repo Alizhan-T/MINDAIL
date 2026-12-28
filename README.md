@@ -1,7 +1,7 @@
 <div align="center">
   <img src="icon-192.png" width="76" height="76" alt="mind-os icon" />
   <h1>mind-os</h1>
-  <p>Minimalist local-first Markdown knowledge graph &amp; project app inspired by Obsidian.</p>
+  <p>Minimalist local-first Markdown notes &amp; projects on a 3D/2D orbital graph.</p>
   <p>
     <a href="#english">English</a> ·
     <a href="#русский">Русский</a> ·
@@ -19,11 +19,11 @@
 <a id="english"></a>
 ## English
 
-A minimalist, local-first Markdown knowledge base and project workspace inspired by Obsidian — pairing a real folder of `.md` files and a crisp Markdown editor with a pitch-black 3D/2D glowing starlight orbital graph.
+mind-os is a standalone, local-first app for notes and projects. Every note lives as a plain `.md` file in a folder you choose, and the whole vault is shown as a pitch-black 3D/2D orbital constellation: projects circle by status (`work`, `idea`, `pause`, `done`), each with its own next step, and `[[links]]` glow between them.
 
 ### Features
 
-- **Real `.md` Vault on Disk (Obsidian-Compatible):** Open any folder on macOS, Windows, or Linux — including an existing Obsidian vault — with recursive subfolder support in both the Desktop app and Chrome/Edge Web app. Every note is a plain `.md` file with YAML frontmatter (`status`, `next`); foreign frontmatter fields (including existing `status:` properties via `mind-status:`) and nested YAML blocks are preserved, and deleting a note moves it safely to Trash.
+- **Real `.md` Vault on Disk:** Open any folder on macOS, Windows, or Linux (an existing Obsidian vault works too) with recursive subfolder support in both the Desktop app and Chrome/Edge Web app. Every note is a plain `.md` file with YAML frontmatter (`status`, `next`); foreign frontmatter fields (including existing `status:` properties via `mind-status:`) and nested YAML blocks are preserved, and deleting a note moves it safely to Trash.
 - **Safe with other apps:** edits made to your `.md` files elsewhere (another editor, `git pull`, Dropbox/iCloud sync) show up in mind-os on their own. If a note was changed in both places at once, nothing is overwritten: the other version is kept next to it as `Note (conflict YYYY-MM-DD HH-MM).md`.
 - **3 Workspace Modes (`⌘1` / `⌘2` / `⌘3`):**
   - **Graph** — full-bleed 3D/2D starlight constellation with native Comet Ignition reveal, optical star cores, clear project legibility, bidirectional editor hover sync, and Focus flight (`F`).
@@ -33,7 +33,7 @@ A minimalist, local-first Markdown knowledge base and project workspace inspired
   - Calm light pulses glide directionally along active `[[wikilink]]` connections — distinguishing outgoing links from incoming backlinks cleanly without visual noise.
   - Creating a new link (typing `[[Note]]` or clicking `+ Link with note`) fires an instant optical **delivery burst** from the active note to the target star with a subtle arrival ring.
   - Hovering any orbiting star — or any `[[wikilink]]` in the editor — highlights the star on the graph and displays its `Next step` in a clean optical readout bar.
-- **Obsidian-Style Markdown Editor & Reading View (`⌘E`):**
+- **Markdown Editor & Reading View (`⌘E`):**
   - Formatting toolbar, `Tab` indent, `⌘B` / `⌘I`, `H1–H6`, ordered & unordered lists, `_italic_`, `~~strikethrough~~`, blockquotes, fenced code blocks with language badges, and full Unicode/Cyrillic `#tags`.
   - **Interactive checklists (`- [ ]` / `- [x]`):** toggle custom checkboxes directly in Reading View without losing scroll position, with live task & word counters in the header.
   - **Smart `[[wikilinks]]`:** supports `[[Target|alias]]`, `[[Target#Heading]]`, and `[[Folder/Note]]`. Renaming a note renames the `.md` file on disk and automatically updates all links across the vault.
@@ -42,7 +42,7 @@ A minimalist, local-first Markdown knowledge base and project workspace inspired
   - Color modes: **Accents** (restrained warm ember for active work, calm emerald for completed) or **Pure B&W**.
 - **Power-Saving Engine & Data Safety:**
   - `0%` idle CPU when paused, in Editor mode, or in background tabs; calm ~30 FPS orbital drift scaling smoothly to 60–120 FPS on interaction.
-  - Per-node serialized disk write queues, synchronous save & rename flush on window close, deterministic SHA-256 node IDs, realpath symlink boundary checks, strict CSP, and sandboxed Electron IPC.
+  - Per-node serialized disk write queues, synchronous save & rename flush on window close, deterministic path-based node IDs, realpath symlink boundary checks, strict CSP, and sandboxed Electron IPC.
 - **Bilingual UI (English / Russian):** Defaults to English with 1-click live switching inside **View → Language**.
 - **Safe Demo Mode:** Launches with a non-destructive demo constellation so you can explore right away without overwriting your notes.
 
@@ -107,19 +107,19 @@ git tag v1.3.0 && git push --tags
 
 ### Architecture & Privacy
 
-- Zero frontend runtime dependencies — pure HTML/CSS/Canvas + shared [vault-utils.js](vault-utils.js) used across Electron ([main.js](main.js)), PWA/Web ([index.html](index.html), [sw.js](sw.js)), and tests ([tests/vault-utils.test.js](tests/vault-utils.test.js)).
-- This repository contains no personal user data. Everything stays 100% local — either as plain `.md` files in your chosen folder on disk or in local storage.
+- Zero frontend runtime dependencies — pure HTML/CSS/Canvas, bundled fonts (Inter, JetBrains Mono; SIL OFL 1.1 in [fonts/](fonts)) + shared [vault-utils.js](vault-utils.js) used across Electron ([main.js](main.js)), PWA/Web ([index.html](index.html), [sw.js](sw.js)), and tests ([tests/vault-utils.test.js](tests/vault-utils.test.js)).
+- This repository contains no personal user data. Everything stays 100% local — either as plain `.md` files in your chosen folder on disk or in local storage. The app makes no network requests (the web version only loads itself).
 
 ---
 
 <a id="русский"></a>
 ## Русский
 
-Минималистичное локальное приложение для заметок в Markdown и управления проектами в духе Obsidian — настоящая папка с `.md`-файлами на диске, чистый Markdown-редактор и 3D/2D орбитальный граф-созвездие в строгом монохромном стиле.
+mind-os — самостоятельное локальное приложение для заметок и проектов. Каждая заметка — обычный `.md`-файл в выбранной тобой папке, а всё хранилище показано как чёрное 3D/2D орбитальное созвездие: проекты вращаются по статусам (`В работе`, `Идея`, `Пауза`, `Готово`), у каждого свой следующий шаг, а между ними светятся `[[ссылки]]`.
 
 ### Возможности
 
-- **Настоящая папка с `.md`-файлами (совместимо с Obsidian):** выбери любую папку на macOS, Windows или Linux — подойдёт и уже существующее хранилище Obsidian — с рекурсивной поддержкой подпапок как в десктоп-версии, так и в Chrome/Edge. Каждая заметка хранится как обычный `.md`-файл с YAML frontmatter (`status`, `next`), сторонние поля (включая чужой `status:` через `mind-status:`) и вложенный YAML сохраняются, а удаление безопасно переносит файл в Корзину.
+- **Настоящая папка с `.md`-файлами:** выбери любую папку на macOS, Windows или Linux (подойдёт и существующее хранилище Obsidian) с рекурсивной поддержкой подпапок как в десктоп-версии, так и в Chrome/Edge. Каждая заметка хранится как обычный `.md`-файл с YAML frontmatter (`status`, `next`), сторонние поля (включая чужой `status:` через `mind-status:`) и вложенный YAML сохраняются, а удаление безопасно переносит файл в Корзину.
 - **Безопасно с другими программами:** если `.md`-файлы изменили где-то ещё (другой редактор, `git pull`, синхронизация Dropbox/iCloud), mind-os сам подхватит изменения. Если заметку изменили одновременно и там, и здесь, ничего не перезаписывается: вторая версия сохраняется рядом как `Заметка (конфликт ГГГГ-ММ-ДД ЧЧ-ММ).md`.
 - **3 режима работы (`⌘1` / `⌘2` / `⌘3`):**
   - **Граф** — полноэкранное 3D/2D звёздное созвездие с нативной анимацией запуска Comet Ignition, чёткими звёздными ядрами, отличной читаемостью всех проектов, двусторонней подсветкой с редактором и перелётом в режиме **Фокус (`F`)**.
@@ -138,7 +138,7 @@ git tag v1.3.0 && git push --tags
   - режим цвета **Акценты** (тёплый акцент для `В работе`, спокойный изумрудный для `Готово`) или **Чистый ч/б**.
 - **Энергоэффективность и сохранность данных:**
   - `0%` нагрузки CPU в режиме Редактора, на паузе или в свёрнутом окне; плавный дрейф ~30 FPS с разгоном до 60–120 FPS при взаимодействии;
-  - последовательные очереди записи на диск по заметкам, синхронное сохранение и переименование при закрытии окна, детерминированные SHA-256 ID (без коллизий на длинных и кириллических путях), проверка симлинков через `realpath`, строгий CSP и изолированный Electron preload.
+  - последовательные очереди записи на диск по заметкам, синхронное сохранение и переименование при закрытии окна, детерминированные ID по пути файла (без коллизий на длинных и кириллических путях), проверка симлинков через `realpath`, строгий CSP и изолированный Electron preload.
 - **Двуязычный интерфейс (English / Русский):** по умолчанию открывается на английском с переключением на русский в один клик через **View → Language** (**Вид → Язык**).
 - **Безопасное демо:** при первом запуске открывается демонстрационное созвездие — оно никогда не перезаписывает твои файлы.
 
@@ -201,8 +201,8 @@ git tag v1.3.0 && git push --tags
 
 ### Архитектура и приватность
 
-- Ноль сторонних фронтенд-библиотек — чистый HTML/CSS/Canvas + общий модуль [vault-utils.js](vault-utils.js) для Electron ([main.js](main.js)), веб/PWA ([index.html](index.html), [sw.js](sw.js)) и юнит-тестов ([tests/vault-utils.test.js](tests/vault-utils.test.js)).
-- В репозитории нет личных данных. Все заметки хранятся на 100% локально — в виде обычных `.md`-файлов в выбранной папке на диске или в локальном хранилище.
+- Ноль сторонних фронтенд-библиотек — чистый HTML/CSS/Canvas, шрифты в комплекте (Inter, JetBrains Mono; лицензия SIL OFL 1.1 в [fonts/](fonts)) + общий модуль [vault-utils.js](vault-utils.js) для Electron ([main.js](main.js)), веб/PWA ([index.html](index.html), [sw.js](sw.js)) и юнит-тестов ([tests/vault-utils.test.js](tests/vault-utils.test.js)).
+- В репозитории нет личных данных. Все заметки хранятся на 100% локально — в виде обычных `.md`-файлов в выбранной папке на диске или в локальном хранилище. Приложение не делает сетевых запросов (веб-версия загружает только саму себя).
 
 ---
 

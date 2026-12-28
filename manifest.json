@@ -1,7 +1,7 @@
 {
   "name": "mind-os",
   "short_name": "mind-os",
-  "description": "Minimalist 3D/2D orbital Markdown knowledge graph and project app inspired by Obsidian.",
+  "description": "Minimalist local-first Markdown notes and projects on a 3D/2D orbital graph.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

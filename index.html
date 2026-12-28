@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self';">
 <title>mind-os</title>
-<meta name="description" content="Minimalist 3D/2D orbital Markdown knowledge graph and project app inspired by Obsidian.">
+<meta name="description" content="Minimalist local-first Markdown notes and projects on a 3D/2D orbital graph.">
 <meta name="theme-color" content="#030304" id="metaTheme">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,9 +15,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts/fonts.css">
 <script>
 try{var _p=JSON.parse(localStorage.getItem('mind-os.prefs')||'{}');if(_p.theme==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}
 </script>
@@ -2491,6 +2489,7 @@ body[data-mode="split"] .demo-bar {
   let diskVault = null; // { kind: 'electron' | 'web-fs', name, path? }
   const WEB_IGNORED_DIRS = new Set(['.obsidian', '.git', '.trash', 'node_modules', '.DS_Store']);
   const MAX_WEB_VAULT_FILES = 1500;
+  const MAX_FOLDER_DEPTH = 24; // same as the desktop app; deeper folders are reported, not skipped silently
 
   async function getWebSubdirHandle(rootHandle, folderRel, create = false) {
     let dir = rootHandle;
@@ -2527,9 +2526,12 @@ body[data-mode="split"] .demo-bar {
   // relPath -> { text, lastModified } as mind-os last read or wrote it (web File System Access vaults)
   const knownWeb = new Map();
 
-  async function walkWebMd(handle, onFile) {
+  async function walkWebMd(handle, onFile, stats = null) {
     async function walk(dirHandle, prefix, depth) {
-      if (depth > 6) return;
+      if (depth > MAX_FOLDER_DEPTH) {
+        if (stats) stats.deepFolders++;
+        return;
+      }
       for await (const [name, entry] of dirHandle.entries()) {
         if (name.startsWith('.') || WEB_IGNORED_DIRS.has(name)) continue;
         const rel = prefix ? `${prefix}/${name}` : name;
@@ -2547,6 +2549,7 @@ body[data-mode="split"] .demo-bar {
     const nodes = [];
     let inbox = [];
     let totalFiles = 0;
+    const scanStats = { deepFolders: 0 };
     knownWeb.clear();
 
     await walkWebMd(handle, async (rel, entry) => {
@@ -2560,13 +2563,15 @@ body[data-mode="split"] .demo-bar {
       knownWeb.set(rel, { text, lastModified: file.lastModified });
       if (isInbox) inbox = U.parseInboxMd(text, uid);
       else nodes.push(U.parseMarkdownNote(text, rel));
-    });
+    }, scanStats);
 
     return {
       nodes: cleanNodes(nodes),
       inbox: cleanInbox(inbox),
       totalFiles,
-      truncated: totalFiles > MAX_WEB_VAULT_FILES
+      truncated: totalFiles > MAX_WEB_VAULT_FILES,
+      deepFolders: scanStats.deepFolders,
+      maxDepth: MAX_FOLDER_DEPTH
     };
   }
 
@@ -2786,7 +2791,11 @@ body[data-mode="split"] .demo-bar {
     syncVaultUI();
     renderAllViews();
     resetCamera(true);
-    if (meta && meta.truncated) {
+    if (meta && meta.deepFolders > 0) {
+      showToast(PREFS.lang === 'ru'
+        ? `Открыто ${plUnit(clean.length, 'note')}. Папки глубже ${meta.maxDepth} уровней не прочитаны (${meta.deepFolders})`
+        : `Loaded ${plUnit(clean.length, 'note')}. Folders nested deeper than ${meta.maxDepth} levels were not read (${meta.deepFolders})`);
+    } else if (meta && meta.truncated) {
       showToast(PREFS.lang === 'ru'
         ? `Открыто ${clean.length} из ${meta.totalFiles} заметок (лимит отображения)`
         : `Loaded ${clean.length} of ${meta.totalFiles} notes (display limit)`);
@@ -2907,6 +2916,7 @@ body[data-mode="split"] .demo-bar {
       const clash = S.nodes.find(o => o !== node && o.name.trim().toLowerCase() === fresh.toLowerCase());
       if (fresh && !clash && committedName && fresh !== committedName) {
         try {
+          const oldPath = node.filePath;
           const res = desktop.renameNoteSync({
             oldFilePath: node.filePath,
             newName: fresh,
@@ -2924,20 +2934,13 @@ body[data-mode="split"] .demo-bar {
             node.filePath = res.filePath;
             node.name = res.name;
             pendingWrites.delete(node.id);
-            const targetLower = committedName.toLowerCase();
             for (const other of S.nodes) {
               if (!other.notes) continue;
-              let changed = false;
-              const nextNotes = other.notes.replace(/\[\[([^\]]+)\]\]/g, (full, inner) => {
-                if (linkTarget(inner).toLowerCase() === targetLower) {
-                  changed = true;
-                  const sepIdx = inner.search(/[#|]/);
-                  return `[[${res.name}${sepIdx >= 0 ? inner.slice(sepIdx) : ''}]]`;
-                }
-                return full;
+              const ren = U.renameWikilinkTargets(other.notes, {
+                oldName: committedName, newName: res.name, oldPath, newPath: res.filePath
               });
-              if (changed) {
-                other.notes = nextNotes;
+              if (ren.changed) {
+                other.notes = ren.text;
                 pendingWrites.set(other.id, other);
               }
             }
@@ -3096,26 +3099,17 @@ body[data-mode="split"] .demo-bar {
   }
 
   // Obsidian-style [[wikilink]] propagation across all notes (and disk files!)
-  function renameWikilinks(oldName, newName) {
+  // oldPath/newPath (vault-relative) also update path links like [[Folder/Old]]
+  function renameWikilinks(oldName, newName, oldPath = null, newPath = null) {
     const trimmedOld = (oldName || '').trim();
     const trimmedNew = (newName || '').trim();
-    if (!trimmedOld || !trimmedNew || trimmedOld === trimmedNew) return 0;
-    const targetLower = trimmedOld.toLowerCase();
+    if (!trimmedOld || !trimmedNew || (trimmedOld === trimmedNew && oldPath === newPath)) return 0;
     let updatedNodes = 0;
     for (const node of S.nodes) {
       if (!node.notes) continue;
-      let changed = false;
-      const nextNotes = node.notes.replace(/\[\[([^\]]+)\]\]/g, (full, inner) => {
-        if (linkTarget(inner).toLowerCase() === targetLower) {
-          changed = true;
-          const sepIdx = inner.search(/[#|]/);
-          const rest = sepIdx >= 0 ? inner.slice(sepIdx) : '';
-          return `[[${trimmedNew}${rest}]]`;
-        }
-        return full;
-      });
-      if (changed) {
-        node.notes = nextNotes;
+      const res = U.renameWikilinkTargets(node.notes, { oldName: trimmedOld, newName: trimmedNew, oldPath, newPath });
+      if (res.changed) {
+        node.notes = res.text;
         updatedNodes++;
         if (diskVault && !S.demo) persistNoteToDisk(node, true);
       }
@@ -4685,10 +4679,11 @@ body[data-mode="split"] .demo-bar {
         }
         if (committedName && fresh !== committedName) {
           const old = committedName;
+          const oldPath = node.filePath;
           await renameNoteOnDisk(node, fresh);
           committedName = node.name.trim();
           if (document.body.contains(inputEl)) inputEl.value = committedName;
-          const updated = renameWikilinks(old, committedName);
+          const updated = renameWikilinks(old, committedName, oldPath, node.filePath);
           dirty = true;
           save(node, true);
           if (onUpdated) onUpdated();
