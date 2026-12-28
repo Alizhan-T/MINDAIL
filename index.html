@@ -2080,6 +2080,9 @@ body[data-mode="split"] .demo-bar {
       toastOpenFolderErr: 'Could not open folder',
       toastFolderApiHint: 'Opening local .md folders works in the desktop app or Chrome / Edge',
       toastFolderClosed: 'Folder closed',
+      toastConflict: '“{name}” was also changed outside mind-os: that version was kept as a separate note',
+      toastExternalUpdated: 'Updated from disk: {n}',
+      conflictWord: 'conflict',
       toastTrash: 'Moved file to Trash',
       toastDeleted: 'Note deleted',
       toastSavedDisk: 'Saved to disk (.md)',
@@ -2206,6 +2209,9 @@ body[data-mode="split"] .demo-bar {
       toastOpenFolderErr: 'Не удалось открыть папку',
       toastFolderApiHint: 'Выбор папки .md доступен в десктоп-приложении или Chrome / Edge',
       toastFolderClosed: 'Папка закрыта',
+      toastConflict: '«{name}» изменили и вне mind-os: та версия сохранена отдельной заметкой',
+      toastExternalUpdated: 'Обновлено с диска: {n}',
+      conflictWord: 'конфликт',
       toastTrash: 'Файл перемещён в Корзину',
       toastDeleted: 'Заметка удалена',
       toastSavedDisk: 'Сохранено на диск (.md)',
@@ -2518,11 +2524,10 @@ body[data-mode="split"] .demo-bar {
     return folderRel ? `${folderRel}/${fallback}` : fallback;
   }
 
-  async function readWebDirectory(handle) {
-    const nodes = [];
-    let inbox = [];
-    let totalFiles = 0;
+  // relPath -> { text, lastModified } as mind-os last read or wrote it (web File System Access vaults)
+  const knownWeb = new Map();
 
+  async function walkWebMd(handle, onFile) {
     async function walk(dirHandle, prefix, depth) {
       if (depth > 6) return;
       for await (const [name, entry] of dirHandle.entries()) {
@@ -2531,30 +2536,209 @@ body[data-mode="split"] .demo-bar {
         if (entry.kind === 'directory') {
           await walk(entry, rel, depth + 1);
         } else if (entry.kind === 'file' && name.toLowerCase().endsWith('.md')) {
-          if (rel.toLowerCase() === '_inbox.md') {
-            try {
-              const file = await entry.getFile();
-              inbox = U.parseInboxMd(await file.text(), uid);
-            } catch {}
-            continue;
-          }
-          totalFiles++;
-          if (nodes.length >= MAX_WEB_VAULT_FILES) continue;
-          try {
-            const file = await entry.getFile();
-            nodes.push(U.parseMarkdownNote(await file.text(), rel));
-          } catch {}
+          try { await onFile(rel, entry); } catch {}
         }
       }
     }
-
     await walk(handle, '', 0);
+  }
+
+  async function readWebDirectory(handle) {
+    const nodes = [];
+    let inbox = [];
+    let totalFiles = 0;
+    knownWeb.clear();
+
+    await walkWebMd(handle, async (rel, entry) => {
+      const isInbox = rel.toLowerCase() === '_inbox.md';
+      if (!isInbox) {
+        totalFiles++;
+        if (nodes.length >= MAX_WEB_VAULT_FILES) return;
+      }
+      const file = await entry.getFile();
+      const text = await file.text();
+      knownWeb.set(rel, { text, lastModified: file.lastModified });
+      if (isInbox) inbox = U.parseInboxMd(text, uid);
+      else nodes.push(U.parseMarkdownNote(text, rel));
+    });
+
     return {
       nodes: cleanNodes(nodes),
       inbox: cleanInbox(inbox),
       totalFiles,
       truncated: totalFiles > MAX_WEB_VAULT_FILES
     };
+  }
+
+  function conflictStamp() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())}`;
+  }
+
+  async function rawWebWrite(relPath, content) {
+    const { folder, file } = splitRelPath(relPath);
+    const dir = await getWebSubdirHandle(webDirHandle, folder, true);
+    const fh = await dir.getFileHandle(file, { create: true });
+    const w = await fh.createWritable();
+    await w.write(content);
+    await w.close();
+    let lastModified = null;
+    try { lastModified = (await fh.getFile()).lastModified; } catch {}
+    knownWeb.set(relPath, { text: content, lastModified });
+  }
+
+  // If relPath changed outside mind-os since we last saw it, keep that version as a separate note
+  async function preserveWebExternalVersion(relPath, nextContent) {
+    if (!relPath) return null;
+    let text;
+    try {
+      const { folder, file } = splitRelPath(relPath);
+      const dir = await getWebSubdirHandle(webDirHandle, folder, false);
+      text = await (await (await dir.getFileHandle(file)).getFile()).text();
+    } catch {
+      return null; // file is not on disk
+    }
+    const known = knownWeb.get(relPath);
+    if (text === nextContent || (known && known.text === text)) return null;
+    const { folder, file } = splitRelPath(relPath);
+    const base = file.replace(/\.md$/i, '');
+    const copyRel = await uniqueWebFilePath(folder, `${base} (${t('conflictWord')} ${conflictStamp()})`);
+    await rawWebWrite(copyRel, text);
+    return U.parseMarkdownNote(text, copyRel);
+  }
+
+  async function writeWebNoteFile(relPath, content) {
+    const conflictCopy = await preserveWebExternalVersion(relPath, content);
+    await rawWebWrite(relPath, content);
+    return conflictCopy;
+  }
+
+  // ---- Changes made by other apps (editors, git, sync clients) ----
+  const isNodeBusy = node =>
+    pendingWrites.has(node.id) || writeTimers.has(node.id) || nodeQueues.has(node.id) ||
+    // the open note always has a rename hook; it only counts once the title was actually edited
+    (pendingRenameState?.node === node && node.name.trim() !== String(pendingRenameState.committedName || '').trim());
+
+  function findNodeByPath(rel) {
+    const k = String(rel || '').toLowerCase();
+    return S.nodes.find(n => n.filePath && n.filePath.toLowerCase() === k) || null;
+  }
+
+  function renderAllViewsKeepingFocus() {
+    const a = document.activeElement;
+    const focusId = a && a !== document.body && a.id ? a.id : null;
+    const range = focusId && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
+    renderAllViews();
+    if (!focusId) return;
+    const el = document.getElementById(focusId);
+    if (!el || el === document.activeElement) return;
+    try {
+      el.focus({ preventScroll: true });
+      if (range && typeof el.setSelectionRange === 'function') {
+        const max = el.value.length;
+        el.setSelectionRange(Math.min(range[0], max), Math.min(range[1], max));
+      }
+    } catch {}
+  }
+
+  function addConflictCopy(copy) {
+    if (!copy || !diskVault || S.demo) return;
+    if (!findNodeByPath(copy.filePath)) {
+      const fresh = cleanNodes([copy])[0];
+      if (S.nodes.some(n => n.id === fresh.id)) fresh.id = uid();
+      S.nodes.push(fresh);
+    }
+    realBackup = S;
+    dirty = true;
+    renderAllViewsKeepingFocus();
+    showToast(t('toastConflict').replace('{name}', copy.name));
+  }
+
+  // batch: { changed: [{ rel, token, note }], removed: [rel], inbox: { rel, token, items } | null }
+  // ack(rel, token|null) tells the storage layer the change was taken in.
+  // Notes with unsaved local edits are skipped on purpose: their next write keeps both versions.
+  function applyExternalChanges(batch, ack) {
+    if (!diskVault || S.demo || !batch) return;
+    let touched = 0;
+    let inboxChanged = false;
+
+    for (const c of batch.changed || []) {
+      const node = findNodeByPath(c.rel);
+      if (node) {
+        if (isNodeBusy(node)) continue;
+        const fresh = cleanNodes([{ ...c.note, id: node.id }])[0];
+        node.notes = fresh.notes;
+        node.status = fresh.status;
+        node.next = fresh.next;
+        node.extraFrontmatter = fresh.extraFrontmatter;
+        if (Number.isFinite(c.note.ph)) node.ph = c.note.ph;
+        enqueueNodeOp(node.id, () => ack(c.rel, c.token));
+        touched++;
+      } else {
+        if (S.nodes.length >= MAX_WEB_VAULT_FILES) continue;
+        const fresh = cleanNodes([c.note])[0];
+        if (S.nodes.some(n => n.id === fresh.id)) fresh.id = uid();
+        S.nodes.push(fresh);
+        enqueueNodeOp(fresh.id, () => ack(c.rel, c.token));
+        touched++;
+      }
+    }
+
+    for (const rel of batch.removed || []) {
+      const node = findNodeByPath(rel);
+      if (!node) { ack(rel, null); continue; }
+      if (isNodeBusy(node)) continue;
+      S.nodes = S.nodes.filter(n => n !== node);
+      if (S.sel === node.id) S.sel = S.nodes[0]?.id || null;
+      enqueueNodeOp(node.id, () => ack(rel, null));
+      touched++;
+    }
+
+    if (batch.inbox) {
+      S.inbox = cleanInbox(batch.inbox.items);
+      ack(batch.inbox.rel, batch.inbox.token);
+      inboxChanged = true;
+    }
+
+    if (!touched && !inboxChanged) return;
+    realBackup = S;
+    dirty = true;
+    renderAllViewsKeepingFocus();
+    if (touched) showToast(t('toastExternalUpdated').replace('{n}', plUnit(touched, 'note')));
+  }
+
+  let webScanBusy = false;
+  async function scanWebChanges() {
+    if (webScanBusy || !webDirHandle || diskVault?.kind !== 'web-fs' || S.demo) return;
+    webScanBusy = true;
+    const handle = webDirHandle;
+    try {
+      const changed = [];
+      const seen = new Set();
+      let inbox = null;
+      await walkWebMd(handle, async (rel, entry) => {
+        seen.add(rel);
+        const known = knownWeb.get(rel);
+        if (!known && S.nodes.length >= MAX_WEB_VAULT_FILES) return;
+        const file = await entry.getFile();
+        if (known && known.lastModified === file.lastModified) return;
+        const text = await file.text();
+        if (known && known.text === text) { known.lastModified = file.lastModified; return; }
+        const token = { text, lastModified: file.lastModified };
+        if (rel.toLowerCase() === '_inbox.md') inbox = { rel, token, items: U.parseInboxMd(text, uid) };
+        else changed.push({ rel, token, note: U.parseMarkdownNote(text, rel) });
+      });
+      if (handle !== webDirHandle) return;
+      const removed = [...knownWeb.keys()].filter(rel => !seen.has(rel));
+      applyExternalChanges({ changed, removed, inbox }, (rel, token) => {
+        if (token) knownWeb.set(rel, token);
+        else knownWeb.delete(rel);
+      });
+    } catch {
+    } finally {
+      webScanBusy = false;
+    }
   }
 
   async function openFolderVault() {
@@ -2633,6 +2817,7 @@ body[data-mode="split"] .demo-bar {
     nodeQueues.clear();
     if (desktop && diskVault?.kind === 'electron') await desktop.closeVault();
     webDirHandle = null;
+    knownWeb.clear();
     diskVault = null;
     const local = loadLocalVault();
     S = local ? local : createDemoState(PREFS.lang);
@@ -2695,15 +2880,12 @@ body[data-mode="split"] .demo-bar {
             extraFrontmatter: node.extraFrontmatter
           });
           if (res?.filePath) node.filePath = res.filePath;
+          if (res?.conflictCopy) addConflictCopy(res.conflictCopy);
         } else if (diskVault.kind === 'web-fs' && webDirHandle) {
           const relPath = node.filePath || await uniqueWebFilePath('', node.name);
           node.filePath = relPath; // claim the name before the next write
-          const { folder, file } = splitRelPath(relPath);
-          const dir = await getWebSubdirHandle(webDirHandle, folder, true);
-          const fh = await dir.getFileHandle(file, { create: true });
-          const w = await fh.createWritable();
-          await w.write(serializeMdNote(node));
-          await w.close();
+          const copy = await writeWebNoteFile(relPath, serializeMdNote(node));
+          if (copy) addConflictCopy(copy);
         }
       } catch (e) {
         console.error(e);
@@ -2809,22 +2991,23 @@ body[data-mode="split"] .demo-bar {
           node.filePath = res.filePath;
           node.name = res.name;
         }
+        if (res?.conflictCopy) addConflictCopy(res.conflictCopy);
       } else if (diskVault.kind === 'web-fs' && webDirHandle) {
         const oldRel = node.filePath;
         const { folder, file: oldFile } = splitRelPath(oldRel || '');
         const targetRel = await uniqueWebFilePath(folder, newName, oldRel);
-        const { folder: targetFolder, file: targetFile } = splitRelPath(targetRel);
-        const dir = await getWebSubdirHandle(webDirHandle, targetFolder, true);
-        const fh = await dir.getFileHandle(targetFile, { create: true });
-        const w = await fh.createWritable();
-        await w.write(serializeMdNote(node));
-        await w.close();
+        const { file: targetFile } = splitRelPath(targetRel);
+        const content = serializeMdNote({ ...node, name: targetFile.replace(/\.md$/i, '') });
+        const copy = oldRel ? await preserveWebExternalVersion(oldRel, content) : null;
+        await rawWebWrite(targetRel, content);
         if (oldRel && oldRel !== targetRel && oldFile) {
+          knownWeb.delete(oldRel);
           try {
             const oldDir = await getWebSubdirHandle(webDirHandle, folder, false);
             await oldDir.removeEntry(oldFile);
           } catch {}
         }
+        if (copy) addConflictCopy(copy);
         node.filePath = targetRel;
         node.name = targetFile.replace(/\.md$/i, '');
       }
@@ -2845,6 +3028,7 @@ body[data-mode="split"] .demo-bar {
           await desktop.deleteNote(node.filePath);
         } else if (diskVault.kind === 'web-fs' && webDirHandle) {
           const { folder, file } = splitRelPath(node.filePath);
+          knownWeb.delete(node.filePath);
           const dir = await getWebSubdirHandle(webDirHandle, folder, false);
           await dir.removeEntry(file);
         }
@@ -2858,10 +3042,7 @@ body[data-mode="split"] .demo-bar {
       if (diskVault.kind === 'electron' && desktop) {
         await desktop.writeInbox(S.inbox);
       } else if (diskVault.kind === 'web-fs' && webDirHandle) {
-        const fh = await webDirHandle.getFileHandle('_inbox.md', { create: true });
-        const w = await fh.createWritable();
-        await w.write(U.serializeInboxMd(S.inbox, t('summaryInbox')));
-        await w.close();
+        await rawWebWrite('_inbox.md', U.serializeInboxMd(S.inbox, t('summaryInbox')));
       }
     } catch {}
   }
@@ -5371,6 +5552,22 @@ body[data-mode="split"] .demo-bar {
       else if (action === 'toggle-theme') { PREFS.theme = PREFS.theme === 'dark' ? 'light' : 'dark'; applyPrefs(); }
     });
   }
+
+  // Pick up edits made to vault files by other apps
+  if (desktop && typeof desktop.onExternalChange === 'function') {
+    desktop.onExternalChange(batch => {
+      if (diskVault?.kind !== 'electron') return;
+      applyExternalChanges(batch, (rel, token) => desktop.ackExternal(rel, token).catch(() => {}));
+    });
+  }
+  // Browsers cannot watch folders: re-check on focus and every few seconds while visible
+  window.addEventListener('focus', () => { scanWebChanges(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') scanWebChanges();
+  });
+  setInterval(() => {
+    if (document.visibilityState === 'visible') scanWebChanges();
+  }, 6000);
 
   // PWA Service Worker & Install Prompt (web only)
   if (!desktop && 'serviceWorker' in navigator && /^https:|^http:\/\/(localhost|127\.0\.0\.1)/.test(location.href)) {

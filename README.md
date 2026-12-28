@@ -24,6 +24,7 @@ A minimalist, local-first Markdown knowledge base and project workspace inspired
 ### Features
 
 - **Real `.md` Vault on Disk (Obsidian-Compatible):** Open any folder on macOS, Windows, or Linux — including an existing Obsidian vault — with recursive subfolder support in both the Desktop app and Chrome/Edge Web app. Every note is a plain `.md` file with YAML frontmatter (`status`, `next`); foreign frontmatter fields (including existing `status:` properties via `mind-status:`) and nested YAML blocks are preserved, and deleting a note moves it safely to Trash.
+- **Safe with other apps:** edits made to your `.md` files elsewhere (another editor, `git pull`, Dropbox/iCloud sync) show up in mind-os on their own. If a note was changed in both places at once, nothing is overwritten: the other version is kept next to it as `Note (conflict YYYY-MM-DD HH-MM).md`.
 - **3 Workspace Modes (`⌘1` / `⌘2` / `⌘3`):**
   - **Graph** — full-bleed 3D/2D starlight constellation with native Comet Ignition reveal, optical star cores, clear project legibility, bidirectional editor hover sync, and Focus flight (`F`).
   - **Split** — live 3D/2D constellation on the left + full Markdown editor on the right with a **resizable split divider** (double-click to reset to 50%).
@@ -119,6 +120,7 @@ git tag v1.3.0 && git push --tags
 ### Возможности
 
 - **Настоящая папка с `.md`-файлами (совместимо с Obsidian):** выбери любую папку на macOS, Windows или Linux — подойдёт и уже существующее хранилище Obsidian — с рекурсивной поддержкой подпапок как в десктоп-версии, так и в Chrome/Edge. Каждая заметка хранится как обычный `.md`-файл с YAML frontmatter (`status`, `next`), сторонние поля (включая чужой `status:` через `mind-status:`) и вложенный YAML сохраняются, а удаление безопасно переносит файл в Корзину.
+- **Безопасно с другими программами:** если `.md`-файлы изменили где-то ещё (другой редактор, `git pull`, синхронизация Dropbox/iCloud), mind-os сам подхватит изменения. Если заметку изменили одновременно и там, и здесь, ничего не перезаписывается: вторая версия сохраняется рядом как `Заметка (конфликт ГГГГ-ММ-ДД ЧЧ-ММ).md`.
 - **3 режима работы (`⌘1` / `⌘2` / `⌘3`):**
   - **Граф** — полноэкранное 3D/2D звёздное созвездие с нативной анимацией запуска Comet Ignition, чёткими звёздными ядрами, отличной читаемостью всех проектов, двусторонней подсветкой с редактором и перелётом в режиме **Фокус (`F`)**.
   - **Сплит** — живой 3D/2D граф слева + полноценный редактор справа с **интерактивным разделителем ширины** (двойной клик возвращает 50/50).
