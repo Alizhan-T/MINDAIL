@@ -178,7 +178,9 @@ function emitExternalChanges(vaultDir, rels) {
     if (rel.toLowerCase() === INBOX_FILE.toLowerCase()) {
       inbox = { rel, token: h, items: parseInboxMd(text) };
     } else {
-      changed.push({ rel, token: h, note: parseMarkdownNote(text, rel, makeNodeId(rel)) });
+      const note = parseMarkdownNote(text, rel, makeNodeId(rel));
+      try { note.mtime = fs.statSync(abs).mtimeMs; } catch {}
+      changed.push({ rel, token: h, note });
     }
   }
   if (changed.length || removed.length || inbox) {
@@ -333,7 +335,9 @@ async function readVault(vaultDir) {
     try {
       const raw = await fsp.readFile(f.abs, 'utf8');
       rememberFile(f.rel, f.abs, hashText(raw));
-      nodes.push(parseMarkdownNote(raw, f.rel, makeNodeId(f.rel)));
+      const note = parseMarkdownNote(raw, f.rel, makeNodeId(f.rel));
+      try { note.mtime = (await fsp.stat(f.abs)).mtimeMs; } catch {}
+      nodes.push(note);
     } catch {}
   }
 
