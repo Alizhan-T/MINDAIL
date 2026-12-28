@@ -125,19 +125,6 @@ test('cleanNoteName strips OS and Obsidian forbidden characters', () => {
   assert.equal(U.sanitizeFileName(' . .hidden'), 'hidden');
 });
 
-test('index.html inline script parses cleanly with zero syntax errors', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  assert.ok(scripts.length >= 2, 'Expected boot theme script and main app script');
-  for (const [, code] of scripts) {
-    assert.doesNotThrow(() => new Function(code));
-  }
-  // Verify launch animation CSS targets real HUD/explorer classes
-  assert.match(html, /body\.intro-chrome \.graph-hud-tr/);
-  assert.match(html, /body\.intro-chrome \.explorer/);
-  assert.doesNotMatch(html, /body\.intro-chrome \.hud-tr/);
-});
-
 test('renameWikilinkTargets updates plain, alias, heading and folder links but not links inside code', () => {
   const text = [
     'See [[Old]], [[old|the plan]] and [[Old#Goals]].',

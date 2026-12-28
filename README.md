@@ -123,8 +123,24 @@ On Windows and Linux use `Ctrl` instead of `⌘`.
 ### Privacy & under the hood
 
 - Everything stays on your device: in your folder, or in the browser's storage if you don't open one. The app makes no network requests; fonts are bundled.
-- No frontend dependencies: plain HTML, CSS and Canvas. [vault-utils.js](vault-utils.js) holds the Markdown, frontmatter and link logic shared by the desktop app ([main.js](main.js)), the web app ([index.html](index.html), [sw.js](sw.js)) and the [tests](tests).
+- No frontend dependencies and no build step: plain HTML, CSS and Canvas.
 - The desktop app runs with Electron's sandbox and context isolation, and only reads and writes inside the folder you picked.
+
+### Project structure
+
+No build step: `index.html` loads plain CSS and JavaScript files in order.
+
+| Path | What it is |
+| --- | --- |
+| `index.html` | Page markup and the load order of styles and scripts |
+| `css/` | Styles, in cascade order: `base`, `shell`, `workspace`, `editor`, `panels`, `intro`, `polish` |
+| `js/` | App code as classic scripts that share top-level names, loaded in order: `config` → `i18n` → `math3d` → `demo` → `store` → `vault` → `shared` → `graph-build` → `graph-render` → `editor` → `explorer` → `drawer` → `next-steps` → `actions` → `controls` → `boot` |
+| `vault-utils.js` | Markdown, frontmatter and link logic shared by the web app, the desktop app and the tests |
+| `main.js`, `preload.js` | Electron: file access inside the vault, folder watching, native menu |
+| `sw.js` | Offline cache for the web app |
+| `tests/` | `npm test`, no extra dependencies |
+
+A new script goes into `index.html`, `sw.js` (offline cache) and stays under `js/` (included in the desktop build); `npm test` checks all three. Code that runs while a script loads can only use what earlier scripts declared.
 
 ---
 
@@ -233,8 +249,24 @@ npm run dist   # собрать установщик под свою систе�
 ### Приватность и устройство
 
 - Всё остаётся на твоём устройстве: в выбранной папке или в хранилище браузера, если папку не открывать. Приложение не делает сетевых запросов, шрифты встроены.
-- Никаких фронтенд-зависимостей: чистые HTML, CSS и Canvas. В [vault-utils.js](vault-utils.js) — общая логика Markdown, frontmatter и ссылок для десктопа ([main.js](main.js)), веб-версии ([index.html](index.html), [sw.js](sw.js)) и [тестов](tests).
+- Никаких фронтенд-зависимостей и никакой сборки: чистые HTML, CSS и Canvas.
 - Десктоп-приложение работает в песочнице Electron с изоляцией контекста и читает и пишет файлы только внутри выбранной папки.
+
+### Структура проекта
+
+Без сборки: `index.html` по порядку подключает обычные CSS- и JavaScript-файлы.
+
+| Путь | Что это |
+| --- | --- |
+| `index.html` | Разметка страницы и порядок подключения стилей и скриптов |
+| `css/` | Стили в порядке каскада: `base`, `shell`, `workspace`, `editor`, `panels`, `intro`, `polish` |
+| `js/` | Код приложения: обычные скрипты с общими именами верхнего уровня, по порядку: `config` → `i18n` → `math3d` → `demo` → `store` → `vault` → `shared` → `graph-build` → `graph-render` → `editor` → `explorer` → `drawer` → `next-steps` → `actions` → `controls` → `boot` |
+| `vault-utils.js` | Логика Markdown, frontmatter и ссылок, общая для веб-версии, десктопа и тестов |
+| `main.js`, `preload.js` | Electron: доступ к файлам внутри хранилища, слежение за папкой, меню |
+| `sw.js` | Офлайн-кэш веб-версии |
+| `tests/` | `npm test`, без дополнительных зависимостей |
+
+Новый скрипт добавляется в `index.html` и `sw.js` (офлайн-кэш) и лежит в `js/` (попадает в десктоп-сборку) — `npm test` проверяет все три места. Код, который выполняется при загрузке скрипта, может использовать только то, что объявлено в скриптах выше.
 
 ---
 

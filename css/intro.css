@@ -1,0 +1,38 @@
+/* mind-os — intro.css (loaded in order from index.html; keep the order, later files override earlier ones) */
+
+/* ==================== COMET IGNITION LAUNCH REVEAL ==================== */
+.topbar,
+.graph-hud-tr,
+.graph-hud-bl,
+.graph-hud-br,
+.demo-bar,
+.editor-pane,
+.explorer {
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+body.intro-chrome .topbar {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+body.intro-chrome .graph-hud-tr,
+body.intro-chrome .graph-hud-bl,
+body.intro-chrome .graph-hud-br,
+body.intro-chrome .demo-bar,
+body.intro-chrome .editor-pane,
+body.intro-chrome .explorer {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.intro-chrome .topbar {
+    opacity: 1;
+    transform: none;
+  }
+  body.intro-chrome .graph-hud-tr,
+  body.intro-chrome .graph-hud-bl,
+  body.intro-chrome .graph-hud-br,
+  body.intro-chrome .demo-bar,
+  body.intro-chrome .editor-pane,
+  body.intro-chrome .explorer {
+    opacity: 1;
+  }
+}
