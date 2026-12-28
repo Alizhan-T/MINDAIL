@@ -15,10 +15,12 @@ let PREFS = (() => {
       glow: typeof p.glow === 'number' ? p.glow : 85,
       paused: Boolean(p.paused),
       preview: Boolean(p.preview),
-      splitWidth: typeof p.splitWidth === 'number' && p.splitWidth >= 28 && p.splitWidth <= 72 ? p.splitWidth : 50
+      splitWidth: typeof p.splitWidth === 'number' && p.splitWidth >= 28 && p.splitWidth <= 72 ? p.splitWidth : 50,
+      userName: typeof p.userName === 'string' ? p.userName.slice(0, 40) : '', // only for the greeting, kept on this device
+      nameAsked: Boolean(p.nameAsked)
     };
   } catch {
-    return { lang: 'en', mode: desktop ? 'split' : 'graph', dim: '3d', theme: 'dark', accent: 'smart', web: 68, glow: 85, paused: false, preview: false, splitWidth: 50 };
+    return { lang: 'en', mode: desktop ? 'split' : 'graph', dim: '3d', theme: 'dark', accent: 'smart', web: 68, glow: 85, paused: false, preview: false, splitWidth: 50, userName: '', nameAsked: false };
   }
 })();
 

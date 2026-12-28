@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="css/workspace.css">
 <link rel="stylesheet" href="css/editor.css">
 <link rel="stylesheet" href="css/panels.css">
+<link rel="stylesheet" href="css/welcome.css">
 <link rel="stylesheet" href="css/intro.css">
 <link rel="stylesheet" href="css/polish.css">
 </head>
@@ -164,6 +165,11 @@
   <div class="pop-title" data-i18n="display">Display</div>
 
   <div class="pop-group">
+    <div class="pop-row"><span data-i18n="yourName">Your name</span></div>
+    <input class="search-input" id="nameInput" maxlength="40" autocomplete="given-name" data-i18n-ph="welcomeNamePh" placeholder="How should mind-os greet you?">
+  </div>
+
+  <div class="pop-group">
     <div class="pop-row"><span data-i18n="language">Language</span></div>
     <div class="seg-2" id="langSeg">
       <button class="seg-btn active" data-lang-val="en">English</button>
@@ -279,6 +285,7 @@
 <script src="js/explorer.js"></script>
 <script src="js/drawer.js"></script>
 <script src="js/next-steps.js"></script>
+<script src="js/welcome.js"></script>
 <script src="js/actions.js"></script>
 <script src="js/controls.js"></script>
 <script src="js/boot.js"></script>

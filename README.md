@@ -48,6 +48,7 @@ next: "Send the draft for review"
 
 ### Features
 
+- **Greeting on every launch:** a small card in the top-left corner says good morning (by name, if you want: it's asked once and kept on your device) and lists what to do today: next steps, stalled projects, projects without a next step, the inbox. Click a line to jump there. It goes away on its own after a few seconds; `H` brings it back.
 - **A map that means something:** the orbit is the status (Active inside, then Ideas, Paused, and Done faintly at the edge). Brightness shows how recently a note was edited. An active project untouched for 7 days gets a dashed amber ring; one without a next step has a hollow centre. Active projects show their next step under the name.
 - **Next steps panel (`T`):** every active project with its next step in one list, the screen to open in the morning. Edit a step in place, tick it done (the matching checklist item gets ticked too), or take the first open checklist item as the next step.
 - **Three views:** Graph (the map), Split (map + editor side by side, resizable) and Editor (writing with a file list). Switch with `⌘1` / `⌘2` / `⌘3`.
@@ -113,6 +114,7 @@ Pushing a tag like `v1.3.0` builds installers for macOS, Windows and Linux on Gi
 | `⌘O` | Open a folder |
 | `⌘N` or `N` | New note |
 | `T` | Next steps panel |
+| `H` | Show the greeting card again |
 | `⌘K` or `/` | Command palette |
 | `⌘S` | Save now |
 | `F` / `R` / `Space` | Focus the selected note / reset the view / pause the map |
@@ -133,8 +135,8 @@ No build step: `index.html` loads plain CSS and JavaScript files in order.
 | Path | What it is |
 | --- | --- |
 | `index.html` | Page markup and the load order of styles and scripts |
-| `css/` | Styles, in cascade order: `base`, `shell`, `workspace`, `editor`, `panels`, `intro`, `polish` |
-| `js/` | App code as classic scripts that share top-level names, loaded in order: `config` → `i18n` → `math3d` → `demo` → `store` → `vault` → `shared` → `graph-build` → `graph-render` → `editor` → `explorer` → `drawer` → `next-steps` → `actions` → `controls` → `boot` |
+| `css/` | Styles, in cascade order: `base`, `shell`, `workspace`, `editor`, `panels`, `welcome`, `intro`, `polish` |
+| `js/` | App code as classic scripts that share top-level names, loaded in order: `config` → `i18n` → `math3d` → `demo` → `store` → `vault` → `shared` → `graph-build` → `graph-render` → `editor` → `explorer` → `drawer` → `next-steps` → `welcome` → `actions` → `controls` → `boot` |
 | `vault-utils.js` | Markdown, frontmatter and link logic shared by the web app, the desktop app and the tests |
 | `main.js`, `preload.js` | Electron: file access inside the vault, folder watching, native menu |
 | `sw.js` | Offline cache for the web app |
@@ -176,6 +178,7 @@ next: "Отправить черновик на проверку"
 
 ### Возможности
 
+- **Приветствие при каждом запуске:** небольшая карточка в левом верхнем углу желает доброго утра (по имени, если хочешь: оно спрашивается один раз и хранится только на устройстве) и показывает, что сделать сегодня: следующие шаги, застрявшие проекты, проекты без шага, входящие. Клик по строке открывает нужное место. Через несколько секунд карточка уходит сама, `H` возвращает её.
 - **Карта со смыслом:** орбита — это статус (в центре «В работе», дальше «Идеи», «Пауза», а «Готово» еле видно на краю). Яркость показывает, давно ли заметку правили. Проект в работе, который не трогали 7 дней, получает пунктирное янтарное кольцо, а проект без следующего шага — пустой центр. Под проектами в работе виден их следующий шаг.
 - **Панель «Шаги» (`T`):** все проекты в работе и их следующие шаги одним списком — экран, который открываешь утром. Шаг можно поправить прямо там, отметить сделанным (совпадающий пункт чеклиста тоже отметится) или взять следующим шагом первый открытый пункт чеклиста.
 - **Три режима:** Граф (карта), Сплит (карта и редактор рядом, ширину можно менять) и Редактор (письмо со списком файлов). Переключение — `⌘1` / `⌘2` / `⌘3`.
@@ -239,6 +242,7 @@ npm run dist   # собрать установщик под свою систе�
 | `⌘O` | Открыть папку |
 | `⌘N` или `N` | Новая заметка |
 | `T` | Панель «Шаги» |
+| `H` | Снова показать приветствие |
 | `⌘K` или `/` | Палитра команд |
 | `⌘S` | Сохранить сейчас |
 | `F` / `R` / `Пробел` | Фокус на заметке / сброс вида / пауза карты |
@@ -259,8 +263,8 @@ npm run dist   # собрать установщик под свою систе�
 | Путь | Что это |
 | --- | --- |
 | `index.html` | Разметка страницы и порядок подключения стилей и скриптов |
-| `css/` | Стили в порядке каскада: `base`, `shell`, `workspace`, `editor`, `panels`, `intro`, `polish` |
-| `js/` | Код приложения: обычные скрипты с общими именами верхнего уровня, по порядку: `config` → `i18n` → `math3d` → `demo` → `store` → `vault` → `shared` → `graph-build` → `graph-render` → `editor` → `explorer` → `drawer` → `next-steps` → `actions` → `controls` → `boot` |
+| `css/` | Стили в порядке каскада: `base`, `shell`, `workspace`, `editor`, `panels`, `welcome`, `intro`, `polish` |
+| `js/` | Код приложения: обычные скрипты с общими именами верхнего уровня, по порядку: `config` → `i18n` → `math3d` → `demo` → `store` → `vault` → `shared` → `graph-build` → `graph-render` → `editor` → `explorer` → `drawer` → `next-steps` → `welcome` → `actions` → `controls` → `boot` |
 | `vault-utils.js` | Логика Markdown, frontmatter и ссылок, общая для веб-версии, десктопа и тестов |
 | `main.js`, `preload.js` | Electron: доступ к файлам внутри хранилища, слежение за папкой, меню |
 | `sw.js` | Офлайн-кэш веб-версии |

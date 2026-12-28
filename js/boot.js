@@ -30,5 +30,7 @@ async function boot() {
     }, 1200);
   }
   wake(4, true);
+  // Greeting card on every launch, once the opening animation has settled
+  setTimeout(showWelcome, reduceMotion || PREFS.mode === 'editor' ? 250 : 950);
 }
 boot();
