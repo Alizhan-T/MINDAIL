@@ -1,0 +1,144 @@
+/* mind-os — base.css (loaded in order from index.html; keep the order, later files override earlier ones) */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #030304;
+  --bg-center: #0C0C10;
+  --chrome: #09090C;
+  --glass: rgba(11, 11, 15, 0.78);
+  --glass-strong: rgba(13, 13, 17, 0.94);
+  --surface: #0D0D10;
+  --surface-2: #141419;
+  --surface-hover: #1D1D24;
+  --border: rgba(255, 255, 255, 0.085);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --edge-hi: rgba(255, 255, 255, 0.065);
+  --elev-sm: 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 var(--edge-hi);
+  --elev-md: 0 10px 30px rgba(0, 0, 0, 0.48), inset 0 1px 0 var(--edge-hi);
+  --elev-lg: 0 24px 64px rgba(0, 0, 0, 0.62), inset 0 1px 0 var(--edge-hi);
+  --ink: #F5F5F7;
+  --ink-2: #A2A2AE;
+  --ink-3: #686875;
+  --inv-bg: #F5F5F7;
+  --inv-ink: #070709;
+  --code-bg: rgba(255, 255, 255, 0.065);
+  --sel-bg: rgba(255, 98, 36, 0.24);
+
+  --c-work: #FF6224;
+  --c-work-rgb: 255, 98, 36;
+  --c-done: #2EC492;
+  --c-done-rgb: 46, 196, 146;
+  --c-danger: #EF4444;
+  --c-danger-soft: rgba(239, 68, 68, 0.14);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F2F1EE;
+  --bg-center: #FDFDFC;
+  --chrome: #F7F6F4;
+  --glass: rgba(253, 253, 252, 0.84);
+  --glass-strong: rgba(253, 253, 252, 0.96);
+  --surface: #FDFDFC;
+  --surface-2: #F1F0EC;
+  --surface-hover: #E7E6E1;
+  --border: rgba(12, 12, 16, 0.085);
+  --border-strong: rgba(12, 12, 16, 0.20);
+  --edge-hi: rgba(255, 255, 255, 0.85);
+  --elev-sm: 0 1px 2px rgba(12, 12, 16, 0.06), 0 0 0 1px rgba(12, 12, 16, 0.04);
+  --elev-md: 0 10px 28px rgba(12, 12, 16, 0.10), inset 0 1px 0 var(--edge-hi);
+  --elev-lg: 0 24px 60px rgba(12, 12, 16, 0.16), inset 0 1px 0 var(--edge-hi);
+  --ink: #0B0B0E;
+  --ink-2: #52525C;
+  --ink-3: #848490;
+  --inv-bg: #0B0B0E;
+  --inv-ink: #FFFFFF;
+  --code-bg: rgba(12, 12, 16, 0.055);
+  --sel-bg: rgba(217, 72, 15, 0.18);
+
+  --c-work: #D9480F;
+  --c-work-rgb: 217, 72, 15;
+  --c-done: #0E8A62;
+  --c-done-rgb: 14, 138, 98;
+  --c-danger: #DC2626;
+  --c-danger-soft: rgba(220, 38, 38, 0.10);
+}
+
+[data-accent="mono"] {
+  --sel-bg: rgba(160, 160, 175, 0.26);
+}
+
+::selection {
+  background: var(--sel-bg);
+}
+
+/* Bespoke Minimal Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+*:hover {
+  scrollbar-color: var(--border-strong) transparent;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+*:hover::-webkit-scrollbar-thumb {
+  background: var(--border);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 13.5px/1.55 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+button, input, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}

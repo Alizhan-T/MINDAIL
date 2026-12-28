@@ -23,7 +23,7 @@
       .replace(/[\\/:*?"<>|\r\n]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
-      .replace(/^\.+/, '')
+      .replace(/^[.\s]+/, '') // no leading dots: hidden files, or "../" after slashes became spaces
       .trim();
     return (cleaned || 'Untitled').slice(0, 120);
   }

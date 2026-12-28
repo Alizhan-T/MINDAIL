@@ -35,6 +35,8 @@
       "preload.js",
       "vault-utils.js",
       "index.html",
+      "css/**",
+      "js/**",
       "manifest.json",
       "sw.js",
       "favicon.svg",
