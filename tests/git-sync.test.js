@@ -1,5 +1,5 @@
 // Git sync with a real git: a bare "GitHub" repo, the vault on the Mac, and a second clone that plays
-// the part of another device (or Claude) pushing notes.
+// the part of another device pushing notes.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -24,7 +24,7 @@ function setup({ seed = true } = {}) {
     return dir;
   };
   const vault = clone('mac');
-  const other = clone('claude');
+  const other = clone('other');
   if (seed) {
     fs.writeFileSync(path.join(other, 'Plan.md'), '---\nstatus: work\n---\n\nv1\n');
     run(other, 'add', '-A');
@@ -33,7 +33,7 @@ function setup({ seed = true } = {}) {
     run(vault, 'pull', '-q', 'origin', 'main');
     run(vault, 'branch', '-q', '--set-upstream-to=origin/main', 'main');
   }
-  const pushFromOther = (file, text, msg = 'claude: change') => {
+  const pushFromOther = (file, text, msg = 'other: change') => {
     run(other, 'pull', '-q', '--no-rebase', 'origin', 'main');
     fs.writeFileSync(path.join(other, file), text);
     run(other, 'add', '-A');
@@ -47,11 +47,11 @@ function setup({ seed = true } = {}) {
 test('a note pushed from elsewhere appears in the vault after a sync', { skip: !hasGit }, async () => {
   const s = setup();
   try {
-    s.pushFromOther('Idea from Claude.md', '---\nstatus: idea\nsource: claude\n---\n\nnew idea\n', 'Claude: add idea');
+    s.pushFromOther('Idea from other device.md', '---\nstatus: idea\nsource: remote\n---\n\nnew idea\n', 'other: add idea');
     const r = await syncVault(s.vault);
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.equal(r.pulled, true);
-    assert.match(fs.readFileSync(path.join(s.vault, 'Idea from Claude.md'), 'utf8'), /new idea/);
+    assert.match(fs.readFileSync(path.join(s.vault, 'Idea from other device.md'), 'utf8'), /new idea/);
   } finally {
     s.cleanup();
   }
@@ -221,8 +221,8 @@ test('main.js: a Git vault asks once, then pulls notes pushed elsewhere and push
     await new Promise(r => setTimeout(r, 300));
     assert.deepEqual(h.asked, ['git-sync'], 'asked once whether to sync');
 
-    // Claude pushes an idea; a sync brings it in and the watcher reports it to the window
-    s.pushFromOther('Idea.md', '---\nstatus: idea\nsource: claude\n---\n\nfrom chat\n');
+    // Another device pushes an idea; a sync brings it in and the watcher reports it to the window
+    s.pushFromOther('Idea.md', '---\nstatus: idea\nsource: remote\n---\n\nfrom remote\n');
     const r = await h.invoke('vault:git-sync');
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.ok(fs.existsSync(path.join(h.vault, 'Idea.md')));

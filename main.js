@@ -259,7 +259,7 @@ function saveConfig(patch) {
 
 // ---------------- Git sync (optional) ----------------
 // A vault folder that is a Git repository with a remote can be kept in sync with it (for example a
-// private GitHub repo that Claude or another device also writes to). Off until the user says yes.
+// private GitHub repo that another device also writes to). Off until the user says yes.
 const GIT_SYNC_EVERY_MS = Number(process.env.MINDOS_GIT_SYNC_MS) || 60000;
 let gitSyncTimer = null;
 let gitSyncSoonTimer = null;
