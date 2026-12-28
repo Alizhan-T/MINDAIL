@@ -362,6 +362,7 @@ document.addEventListener('keydown', e => {
 
   if (e.key === 'Escape') {
     if (cmdBackdrop.classList.contains('open')) { closeCmd(); return; }
+    if (welcomeVisible()) { hideWelcome(); return; }
     closeCust();
     if (focusMode) { focusMode = false; document.getElementById('focusBtn').classList.remove('active'); resetCamera(true); return; }
     if (drawerOpen) { closeDrawer(); resetCamera(true); }
@@ -377,6 +378,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') { if (PREFS.mode !== 'editor') document.getElementById('resetViewBtn').click(); }
   else if (e.key === 'n' || e.key === 'N' || e.key === 'т' || e.key === 'Т') { e.preventDefault(); addAndEditNode(); }
   else if (e.code === 'KeyT' && !mod && !e.altKey) { e.preventDefault(); toggleNextSteps(); }
+  else if (e.code === 'KeyH' && !mod && !e.altKey) { e.preventDefault(); toggleWelcome(); }
 });
 
 // Electron Native Menu Bridge

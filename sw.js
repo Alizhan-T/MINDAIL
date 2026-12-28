@@ -1,5 +1,5 @@
 // mind-os — service worker: stale-while-revalidate offline cache
-const CACHE = 'mind-os-v17';
+const CACHE = 'mind-os-v18';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const ASSETS = [
   './css/workspace.css',
   './css/editor.css',
   './css/panels.css',
+  './css/welcome.css',
   './css/intro.css',
   './css/polish.css',
   './vault-utils.js',
@@ -30,6 +31,7 @@ const ASSETS = [
   './js/explorer.js',
   './js/drawer.js',
   './js/next-steps.js',
+  './js/welcome.js',
   './js/actions.js',
   './js/controls.js',
   './js/boot.js',

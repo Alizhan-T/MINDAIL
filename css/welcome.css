@@ -1,0 +1,78 @@
+/* mind-os — welcome.css: greeting card in the top-left corner (loaded after panels.css) */
+
+:root { --c-stall: #F2B84B; }
+[data-theme="light"] { --c-stall: #A86C08; }
+[data-accent="mono"] { --c-stall: var(--ink); }
+
+.welcome {
+  position: fixed;
+  top: 56px;
+  left: 12px;
+  width: 316px;
+  max-width: calc(100vw - 24px);
+  background: var(--glass-strong);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 13px 12px 10px 14px;
+  backdrop-filter: saturate(170%) blur(22px);
+  -webkit-backdrop-filter: saturate(170%) blur(22px);
+  box-shadow: var(--elev-lg);
+  z-index: 45;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition: opacity 260ms ease, transform 260ms ease;
+}
+.welcome.show { opacity: 1; transform: none; pointer-events: auto; }
+
+.welcome-head { display: flex; align-items: flex-start; gap: 8px; }
+.welcome-head > div { flex: 1; min-width: 0; }
+.welcome-title { font-size: 15px; font-weight: 600; color: var(--ink); line-height: 1.3; overflow-wrap: anywhere; }
+.welcome-date { margin-top: 2px; font-family: "JetBrains Mono", monospace; font-size: 10px; letter-spacing: 0.04em; color: var(--ink-3); }
+.welcome-close { width: 24px; height: 24px; margin: -3px -3px 0 0; }
+
+.welcome-name { display: flex; gap: 6px; margin-top: 10px; }
+.welcome-name .search-input { height: 28px; flex: 1; min-width: 0; }
+.welcome-name .btn { height: 28px; padding: 0 9px; font-size: 12px; }
+.welcome-skip { margin-top: 5px; font-size: 11px; color: var(--ink-3); text-decoration: underline dotted; text-underline-offset: 2px; }
+.welcome-skip:hover { color: var(--ink); }
+
+.welcome-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.welcome-row {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 6px 6px;
+  margin-left: -6px;
+  border-radius: 7px;
+  text-align: left;
+}
+.welcome-row:hover, .welcome-row:focus-visible { background: var(--surface-hover); }
+.welcome-row .dot { margin-top: 5px; flex: none; }
+.welcome-row .w-main { flex: 1; min-width: 0; }
+.welcome-row .w-label { display: block; font-size: 12.5px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.welcome-row .w-text { display: block; font-size: 11.5px; color: var(--ink-2); line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.welcome-row[data-w-kind="stalled"] .w-text,
+.welcome-row[data-w-kind="nostep"] .w-text { color: var(--c-stall); }
+.dot-stall { border: 1.4px dashed var(--c-stall); background: transparent; }
+.dot-hollow { border: 1.4px solid var(--c-work); background: transparent; }
+[data-accent="mono"] .dot-hollow { border-color: var(--ink); }
+
+.welcome-note { margin: 10px 0 2px; font-size: 12px; color: var(--ink-2); line-height: 1.45; }
+
+.welcome-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+.welcome-foot button { font-size: 11px; color: var(--ink-3); }
+.welcome-foot button:hover { color: var(--ink); }
+
+/* Thin line along the bottom that runs out before the card hides itself */
+.welcome-timer { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: transparent; }
+.welcome-timer span { display: block; height: 100%; width: 100%; background: var(--border-strong); transform-origin: left; }
+
+@media (max-width: 560px) {
+  .welcome { left: 8px; right: 8px; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome { transition: none; }
+}
