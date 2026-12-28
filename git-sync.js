@@ -167,7 +167,14 @@ async function syncVault(dir, { commitMessage = 'mind-os: update notes', conflic
           await git(dir, ['checkout', '--ours', '--', rel]); // deleted there, changed here: keep it
         }
       }
-      await git(dir, ['add', '-A']);
+      // Stage only what the merge is about: the resolved files and the conflict copies.
+      // (Not `add -A`: that would also pick up any stray untracked file, like a .env.)
+      const resolve = await git(dir, ['add', '--', ...unmerged]);
+      if (resolve.code !== 0) return { ...result, ok: false, error: 'add', reason: explain(resolve.stderr), detail: resolve.stderr.trim().slice(0, 300) };
+      if (result.conflicts.length) {
+        const copies = await git(dir, ['add', '--', ...result.conflicts]);
+        if (copies.code !== 0) return { ...result, ok: false, error: 'add', reason: explain(copies.stderr), detail: copies.stderr.trim().slice(0, 300) };
+      }
       const done = await git(dir, [...idArgs, 'commit', '-q', '--no-edit']);
       if (done.code !== 0) return { ...result, ok: false, error: 'merge-commit', reason: explain(done.stderr) };
     }

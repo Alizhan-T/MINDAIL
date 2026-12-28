@@ -103,7 +103,9 @@ npm install
 npm test       # unit tests, no extra dependencies
 npm start      # run the desktop app
 npm run dist   # build an installer for your OS
+npm run pack:mac   # macOS: just the app, in dist/mac-arm64 (or dist/mac on Intel)
 ```
+The macOS scripts don't look for signing certificates in your Keychain (no password prompt); the app gets a local ad-hoc signature, which is enough to run it on your own Mac.
 Pushing a tag like `v1.3.0` builds installers for macOS, Windows and Linux on GitHub Actions and publishes them to Releases.
 
 ### Shortcuts
@@ -233,7 +235,9 @@ npm install
 npm test       # юнит-тесты без дополнительных зависимостей
 npm start      # запустить десктоп-приложение
 npm run dist   # собрать установщик под свою систему
+npm run pack:mac   # macOS: только приложение, в dist/mac-arm64 (или dist/mac на Intel)
 ```
+Скрипты для macOS не ищут сертификаты в Связке ключей (без запроса пароля): приложение получает локальную ad-hoc подпись, и этого достаточно, чтобы запускать его на своём Mac.
 Тег вида `v1.3.0` запускает сборку установщиков для macOS, Windows и Linux в GitHub Actions и публикует их в Releases.
 
 ### Горячие клавиши
