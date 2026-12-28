@@ -39,7 +39,7 @@ test('the offline cache and the desktop build include every app file', () => {
     assert.ok(sw.includes(`'./fonts/${f}'`), `sw.js does not cache fonts/${f}`);
   }
   const build = JSON.parse(read('package.json')).build.files;
-  for (const g of ['index.html', 'vault-utils.js', 'css/**', 'js/**', 'fonts/**']) assert.ok(build.includes(g), `build misses ${g}`);
+  for (const g of ['index.html', 'vault-utils.js', 'git-sync.js', 'css/**', 'js/**', 'fonts/**']) assert.ok(build.includes(g), `build misses ${g}`);
 });
 
 test('launch animation CSS targets real HUD and explorer classes', () => {

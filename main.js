@@ -12,6 +12,7 @@ const {
   parseInboxMd,
   serializeInboxMd
 } = require('./vault-utils.js');
+const { syncVault, isGitRepo, hasRemote } = require('./git-sync.js');
 
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'mind-os-config.json');
 const INBOX_FILE = '_inbox.md';
@@ -119,6 +120,7 @@ function writeNoteFileSync(absPath, content) {
   knownHashes.set(rel, h); // set before writing so the watcher never mistakes our write for an outside edit
   writeFileAtomicSync(absPath, content);
   rememberFile(rel, absPath, h);
+  scheduleGitSync();
   return conflictCopy;
 }
 
@@ -255,6 +257,129 @@ function saveConfig(patch) {
   } catch {}
 }
 
+// ---------------- Git sync (optional) ----------------
+// A vault folder that is a Git repository with a remote can be kept in sync with it (for example a
+// private GitHub repo that Claude or another device also writes to). Off until the user says yes.
+const GIT_SYNC_EVERY_MS = Number(process.env.MINDOS_GIT_SYNC_MS) || 60000;
+let gitSyncTimer = null;
+let gitSyncSoonTimer = null;
+let gitSyncRunning = null;
+let gitSyncAgain = false;
+let gitLastSyncAt = 0;
+let gitLastErrorReason = null;
+let gitQuitSynced = false;
+let gitRemoteKnown = { dir: null, has: false }; // whether the open vault has a remote to sync with
+
+function gitSyncEnabledFor(dir) {
+  const cfg = loadConfig();
+  return !!(dir && cfg.gitSync && cfg.gitSync[dir] === true);
+}
+
+function gitSyncDecided(dir) {
+  const cfg = loadConfig();
+  return !!(cfg.gitSync && Object.prototype.hasOwnProperty.call(cfg.gitSync, dir));
+}
+
+function setGitSync(dir, on) {
+  const cfg = loadConfig();
+  saveConfig({ gitSync: { ...(cfg.gitSync || {}), [dir]: !!on } });
+}
+
+function sendGitStatus(payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('vault:git-status', payload);
+}
+
+async function runGitSync({ manual = false } = {}) {
+  const dir = currentVaultDir;
+  if (!dir || !gitSyncEnabledFor(dir)) return null;
+  if (gitSyncRunning) {
+    gitSyncAgain = true;
+    return gitSyncRunning;
+  }
+  gitSyncRunning = (async () => {
+    let res;
+    try {
+      res = await syncVault(dir, {
+        commitMessage: 'mind-os: update notes',
+        conflictWord: currentLang === 'ru' ? 'конфликт' : 'conflict'
+      });
+    } catch {
+      res = { ok: false, error: 'exception', reason: 'other', conflicts: [] };
+    }
+    gitLastSyncAt = Date.now();
+    if (currentVaultDir === dir) {
+      const reason = res.ok ? null : (res.reason || 'other');
+      // Tell the window about conflicts and about a new kind of problem, not about every quiet minute
+      if (manual || res.conflicts?.length || reason !== gitLastErrorReason) {
+        sendGitStatus({ ok: res.ok, reason, conflicts: res.conflicts || [], recovered: !reason && !!gitLastErrorReason, manual });
+      }
+      gitLastErrorReason = reason;
+      if (res.pulled || res.conflicts?.length) scheduleFullRescan(50); // show what came in right away
+    }
+    return res;
+  })();
+  try {
+    return await gitSyncRunning;
+  } finally {
+    gitSyncRunning = null;
+    if (gitSyncAgain) {
+      gitSyncAgain = false;
+      scheduleGitSync(1000);
+    }
+  }
+}
+
+function scheduleGitSync(delay = 4000) {
+  if (!currentVaultDir || !gitSyncEnabledFor(currentVaultDir)) return;
+  clearTimeout(gitSyncSoonTimer);
+  gitSyncSoonTimer = setTimeout(() => { runGitSync(); }, delay);
+}
+
+function stopGitSync() {
+  clearInterval(gitSyncTimer);
+  clearTimeout(gitSyncSoonTimer);
+  gitSyncTimer = null;
+  gitSyncSoonTimer = null;
+  gitLastErrorReason = null;
+}
+
+function startGitSync(dir) {
+  stopGitSync();
+  if (!gitSyncEnabledFor(dir)) return;
+  gitSyncTimer = setInterval(() => { if (currentVaultDir === dir) runGitSync(); }, GIT_SYNC_EVERY_MS);
+  scheduleGitSync(300);
+}
+
+// First time a Git-backed vault is opened: ask once whether to sync it, and remember the answer
+async function offerGitSync(dir) {
+  try {
+    const has = isGitRepo(dir) && (await hasRemote(dir));
+    gitRemoteKnown = { dir, has };
+    if (!has) {
+      stopGitSync();
+      buildMenu();
+      return;
+    }
+    if (!gitSyncDecided(dir) && mainWindow && !mainWindow.isDestroyed() && dialog.showMessageBox) {
+      const ru = currentLang === 'ru';
+      const { response } = await dialog.showMessageBox(mainWindow, {
+        type: 'question',
+        buttons: ru ? ['Синхронизировать', 'Не сейчас'] : ['Sync', 'Not now'],
+        defaultId: 0,
+        cancelId: 1,
+        message: ru ? 'Эта папка — Git-репозиторий. Синхронизировать её с GitHub автоматически?' : 'This folder is a Git repository. Keep it in sync with GitHub automatically?',
+        detail: ru
+          ? 'mind-os будет раз в минуту забирать новые заметки и отправлять твои правки (git commit и push). Отправляются только заметки (.md) и файлы, которые уже есть в репозитории; другие новые файлы в папке сами не уходят. Если заметку изменили в двух местах, ничего не перезапишется: вторая версия сохранится рядом. Выключить можно в меню Файл.'
+          : 'mind-os will fetch new notes every minute and send your edits (git commit and push). Only notes (.md) and files already in the repository are sent; other new files in the folder are never added on their own. If a note changed in two places, nothing is overwritten: the other version is kept next to it. You can turn this off in the File menu.'
+      });
+      if (currentVaultDir !== dir) return;
+      setGitSync(dir, response === 0);
+    }
+    buildMenu();
+    if (currentVaultDir === dir) startGitSync(dir);
+  } catch {}
+}
+
 // ---------------- Path Safety ----------------
 function resolveRealOrNearest(targetPath) {
   let cur = path.resolve(targetPath);
@@ -352,7 +477,10 @@ async function readVault(vaultDir) {
     } catch {}
   }
 
-  if (vaultDir === currentVaultDir) startWatcher(vaultDir);
+  if (vaultDir === currentVaultDir) {
+    startWatcher(vaultDir);
+    offerGitSync(vaultDir);
+  }
 
   return {
     vaultPath: vaultDir,
@@ -413,6 +541,8 @@ function registerIpc() {
 
   ipcMain.handle('vault:close', async () => {
     stopWatcher();
+    stopGitSync();
+    gitRemoteKnown = { dir: null, has: false };
     knownHashes.clear();
     knownStats.clear();
     currentVaultDir = null;
@@ -479,6 +609,7 @@ function registerIpc() {
       writeFileAtomicSync(targetAbs, content);
       rememberFile(targetRel, targetAbs, h);
     }
+    scheduleGitSync();
     return {
       filePath: toPosixRel(currentVaultDir, targetAbs),
       name: path.basename(targetAbs, '.md'),
@@ -528,6 +659,7 @@ function registerIpc() {
     } catch {
       await fsp.unlink(absPath);
     }
+    scheduleGitSync();
     return true;
   });
 
@@ -541,8 +673,11 @@ function registerIpc() {
     knownHashes.set(INBOX_FILE, h);
     writeFileAtomicSync(inboxPath, content);
     rememberFile(INBOX_FILE, inboxPath, h);
+    scheduleGitSync();
     return true;
   });
+
+  ipcMain.handle('vault:git-sync', async () => runGitSync({ manual: true }));
 
   ipcMain.handle('vault:reveal', async (_ev, relPath) => {
     if (!currentVaultDir) return false;
@@ -595,6 +730,25 @@ function buildMenu() {
         { label: L('New Note', 'Новая заметка'), accelerator: 'CmdOrCtrl+N', click: () => sendMenu('new-note') },
         { label: L('Open Vault Folder…', 'Открыть папку хранилища…'), accelerator: 'CmdOrCtrl+O', click: () => sendMenu('open-vault') },
         { label: L('Reload Vault', 'Обновить из папки'), accelerator: 'CmdOrCtrl+Shift+R', click: () => sendMenu('reload-vault') },
+        { type: 'separator' },
+        {
+          label: L('Sync with GitHub', 'Синхронизация с GitHub'),
+          type: 'checkbox',
+          checked: gitSyncEnabledFor(currentVaultDir),
+          enabled: !!currentVaultDir && gitRemoteKnown.dir === currentVaultDir && gitRemoteKnown.has,
+          click: item => {
+            if (!currentVaultDir) return;
+            setGitSync(currentVaultDir, item.checked);
+            if (item.checked) startGitSync(currentVaultDir); else stopGitSync();
+            buildMenu();
+          }
+        },
+        {
+          label: L('Sync Now', 'Синхронизировать сейчас'),
+          accelerator: 'CmdOrCtrl+Shift+S',
+          enabled: gitSyncEnabledFor(currentVaultDir) && gitRemoteKnown.dir === currentVaultDir && gitRemoteKnown.has,
+          click: () => runGitSync({ manual: true })
+        },
         { type: 'separator' },
         isMac ? { role: 'close', label: L('Close Window', 'Закрыть окно') } : { role: 'quit', label: L('Quit', 'Выход') }
       ]
@@ -656,7 +810,10 @@ function createWindow() {
   const appIndexUrl = pathToFileURL(appIndexPath).href;
   mainWindow.loadFile(appIndexPath);
   // Coming back to the window after editing files elsewhere: re-check the vault right away
-  mainWindow.on('focus', () => scheduleFullRescan());
+  mainWindow.on('focus', () => {
+    scheduleFullRescan();
+    if (Date.now() - gitLastSyncAt > 15000) scheduleGitSync(200); // pick up notes added elsewhere
+  });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
@@ -690,6 +847,15 @@ if (!app.requestSingleInstanceLock()) {
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
+  });
+
+  // Send the last edits before quitting (after the windows have saved them), at most 10 s
+  app.on('will-quit', e => {
+    if (gitQuitSynced || !currentVaultDir || !gitSyncEnabledFor(currentVaultDir)) return;
+    e.preventDefault();
+    gitQuitSynced = true;
+    stopGitSync();
+    Promise.race([runGitSync(), new Promise(r => setTimeout(r, 10000))]).finally(() => app.quit());
   });
 
   app.on('window-all-closed', () => {

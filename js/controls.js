@@ -396,6 +396,25 @@ if (desktop && typeof desktop.onMenuAction === 'function') {
   });
 }
 
+// Git sync status from the desktop app: conflicts and problems, never a toast for every quiet minute
+if (desktop && typeof desktop.onGitStatus === 'function') {
+  desktop.onGitStatus(st => {
+    if (!st || diskVault?.kind !== 'electron') return;
+    if (st.conflicts && st.conflicts.length) {
+      const name = st.conflicts[0].split('/').pop().replace(/\.md$/i, '');
+      showToast(t('gitConflict').replace('{name}', name));
+      return;
+    }
+    if (!st.ok) {
+      const key = { auth: 'gitAuth', offline: 'gitOffline', 'git-missing': 'gitMissing' }[st.reason] || 'gitOther';
+      showToast(t(key));
+      return;
+    }
+    if (st.recovered) showToast(t('gitRecovered'));
+    else if (st.manual) showToast(t('gitSynced'));
+  });
+}
+
 // Pick up edits made to vault files by other apps
 if (desktop && typeof desktop.onExternalChange === 'function') {
   desktop.onExternalChange(batch => {

@@ -16,6 +16,12 @@ contextBridge.exposeInMainWorld('mindDesktop', {
   writeInbox: inbox => ipcRenderer.invoke('vault:write-inbox', inbox),
   revealFile: relPath => ipcRenderer.invoke('vault:reveal', relPath),
   setLanguage: lang => ipcRenderer.invoke('app:set-lang', lang),
+  syncGit: () => ipcRenderer.invoke('vault:git-sync'),
+  onGitStatus: cb => {
+    const handler = (_ev, status) => cb(status);
+    ipcRenderer.on('vault:git-status', handler);
+    return () => ipcRenderer.removeListener('vault:git-status', handler);
+  },
   ackExternal: (rel, token) => ipcRenderer.invoke('vault:ack-external', { rel, token }),
   onExternalChange: cb => {
     const handler = (_ev, batch) => cb(batch);
