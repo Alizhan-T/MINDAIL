@@ -1,10 +1,11 @@
-// mind-os — js/welcome.js: greeting card in the top-left corner on every launch: hello + name, and what to do today.
+// mind-os — js/welcome.js: frameless silk-cursor greeting in the top-left corner on every launch.
 // Classic script loaded in order by index.html; top-level names are shared with the other app scripts.
 
-const WELCOME_MS = 12000;       // how long the card stays on its own
-const WELCOME_RESUME_MS = 5000; // after the pointer leaves it
+const WELCOME_MS = 9000;        // how long the greeting stays after typing finishes
+const WELCOME_RESUME_MS = 4500; // after the pointer leaves it
 let welcomeEl = null;
 let welcomeTimer = null;
+let welcomeTypeTimer = null;
 let welcomeLeftMs = WELCOME_MS;
 let welcomeStartedAt = 0;
 
@@ -17,14 +18,18 @@ function welcomeGreeting() {
 
 function welcomeDate() {
   try {
-    return new Date().toLocaleDateString(PREFS.lang === 'ru' ? 'ru-RU' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+    const d = new Date();
+    const loc = PREFS.lang === 'ru' ? 'ru-RU' : 'en-US';
+    const dm = d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }).replace(/\.$/, '');
+    const wd = d.toLocaleDateString(loc, { weekday: 'long' });
+    return `${dm} · ${wd}`;
   } catch {
     return new Date().toDateString();
   }
 }
 
-// What to do today, from the notes themselves: next steps, stalled projects, missing steps, inbox
-function welcomeItems() {
+// Single highest-signal item for today — keeps the greeting light and quiet
+function welcomePrimaryItem() {
   const now = Date.now();
   const ageDays = n => (Number.isFinite(n.mtime) ? Math.floor((now - n.mtime) / DAY_MS) : null);
   const active = S.nodes.filter(n => n.status === 'work');
@@ -32,59 +37,77 @@ function welcomeItems() {
   const fresh = active.filter(n => !stalled.includes(n));
   const withStep = fresh.filter(n => n.next.trim()).sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
   const noStep = fresh.filter(n => !n.next.trim());
-  const items = [];
-  for (const n of withStep.slice(0, 3)) items.push({ kind: 'step', node: n, dot: 'dot-work', label: n.name, text: n.next.trim() });
-  for (const n of stalled.slice(0, 2)) items.push({ kind: 'stalled', node: n, dot: 'dot-stall', label: n.name, text: t('graphStalled').replace('{n}', ageDays(n)) });
-  for (const n of noStep.slice(0, 2)) items.push({ kind: 'nostep', node: n, dot: 'dot-hollow', label: n.name, text: t('graphNoStep') });
-  if (S.inbox.length) items.push({ kind: 'inbox', dot: 'dot-idea', label: t('inbox'), text: t('welcomeInbox').replace('{n}', S.inbox.length) });
-  return { items, activeCount: active.length };
+
+  if (withStep.length) {
+    const n = withStep[0];
+    return { kind: 'step', node: n, dot: 'dot-work', label: n.name, text: n.next.trim() };
+  }
+  if (stalled.length) {
+    const n = stalled[0];
+    return { kind: 'stalled', node: n, dot: 'dot-stall', label: n.name, text: t('graphStalled').replace('{n}', ageDays(n)) };
+  }
+  if (noStep.length) {
+    const n = noStep[0];
+    return { kind: 'nostep', node: n, dot: 'dot-hollow', label: n.name, text: t('graphNoStep') };
+  }
+  if (S.inbox.length) {
+    return { kind: 'inbox', dot: 'dot-idea', label: t('inbox'), text: t('welcomeInbox').replace('{n}', S.inbox.length) };
+  }
+  return null;
 }
 
 function welcomeHtml() {
-  const { items, activeCount } = welcomeItems();
+  const item = welcomePrimaryItem();
   const askName = !String(PREFS.userName || '').trim() && !PREFS.nameAsked;
-  let body;
-  if (!S.nodes.length) body = `<p class="welcome-note">${esc(t('welcomeEmptyVault'))}</p>`;
-  else if (!items.length) body = `<p class="welcome-note">${esc(activeCount ? t('welcomeAllClear') : t('welcomeNoActive'))}</p>`;
-  else {
-    body = `<ul class="welcome-list">${items.map(it => `
-      <li><button type="button" class="welcome-row" data-w-kind="${it.kind}"${it.node ? ` data-w-id="${esc(it.node.id)}"` : ''}>
-        <span class="dot ${it.dot}"></span>
-        <span class="w-main"><span class="w-label">${esc(it.label)}</span><span class="w-text">${esc(it.text)}</span></span>
-      </button></li>`).join('')}</ul>`;
+  let sub = '';
+
+  if (askName) {
+    sub = `
+      <form class="welcome-name" id="welcomeNameForm">
+        <input class="welcome-name-input" id="welcomeNameInput" maxlength="40" autocomplete="given-name" placeholder="${esc(t('welcomeNamePh'))}" aria-label="${esc(t('yourName'))}">
+        <button type="submit" class="welcome-name-btn">${esc(t('welcomeNameSave'))}</button>
+        <button type="button" class="welcome-skip" data-w-skip>${esc(t('welcomeNameSkip'))}</button>
+      </form>`;
+  } else if (item) {
+    sub = `
+      <button type="button" class="welcome-row" data-w-kind="${item.kind}"${item.node ? ` data-w-id="${esc(item.node.id)}"` : ''}>
+        <span class="dot ${item.dot}"></span>
+        <span class="w-inline">
+          <span class="w-label">${esc(item.label)}</span>
+          <span class="w-sep">·</span>
+          <span class="w-text">${esc(item.text)}</span>
+        </span>
+        <span class="w-arrow">→</span>
+      </button>`;
+  } else if (!S.nodes.length) {
+    sub = `<p class="welcome-note">${esc(t('welcomeEmptyVault'))}</p>`;
   }
+
   return `
-    <div class="welcome-head">
-      <div>
-        <div class="welcome-title" id="welcomeTitle">${esc(welcomeGreeting())}</div>
-        <div class="welcome-date">${esc(welcomeDate())}</div>
-      </div>
+    <div class="welcome-top">
+      <span class="welcome-date">${esc(welcomeDate())}</span>
       <button type="button" class="icon-btn welcome-close" data-w-close title="${esc(t('welcomeClose'))}" aria-label="${esc(t('welcomeClose'))}">
-        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l8 8M12 4l-8 8"/></svg>
       </button>
     </div>
-    ${askName ? `
-      <form class="welcome-name" id="welcomeNameForm">
-        <input class="search-input" id="welcomeNameInput" maxlength="40" autocomplete="given-name" placeholder="${esc(t('welcomeNamePh'))}" aria-label="${esc(t('yourName'))}">
-        <button type="submit" class="btn">${esc(t('welcomeNameSave'))}</button>
-      </form>
-      <button type="button" class="welcome-skip" data-w-skip>${esc(t('welcomeNameSkip'))}</button>` : ''}
-    ${body}
-    ${activeCount ? `<div class="welcome-foot"><button type="button" data-w-all>${esc(t('welcomeAllSteps'))} · T</button></div>` : ''}
-    <div class="welcome-timer"><span id="welcomeTimerBar"></span></div>`;
+    <div class="welcome-title-row">
+      <div class="welcome-title"><span id="welcomeTitle"></span><span class="welcome-caret" id="welcomeCaret"></span></div>
+    </div>
+    ${sub ? `<div class="welcome-sub">${sub}</div>` : ''}`;
 }
 
 function placeWelcome() {
   if (!welcomeEl) return;
-  // Stay clear of the demo banner and, in Editor view, of the file list
-  let top = 56, left = 12;
+  let top = 62, left = 20;
   const demoBar = document.getElementById('demoBar');
   if (demoBar && demoBar.offsetParent !== null) {
     const r = demoBar.getBoundingClientRect();
-    if (r.left < 340) top = Math.max(top, r.bottom + 10);
+    if (r.left < 380) top = Math.max(top, r.bottom + 14);
   }
   const explorer = document.querySelector('.explorer');
-  if (explorer && explorer.offsetParent !== null && window.innerWidth > 760) left = explorer.getBoundingClientRect().right + 12;
+  if (explorer && explorer.offsetParent !== null && window.innerWidth > 760) {
+    left = explorer.getBoundingClientRect().right + 20;
+  }
   welcomeEl.style.top = `${top}px`;
   welcomeEl.style.left = `${left}px`;
 }
@@ -93,31 +116,64 @@ function runWelcomeTimer(ms) {
   clearTimeout(welcomeTimer);
   welcomeLeftMs = ms;
   welcomeStartedAt = performance.now();
-  const bar = document.getElementById('welcomeTimerBar');
-  if (bar) {
-    const frac = Math.max(0, Math.min(1, ms / WELCOME_MS));
-    bar.style.transition = 'none';
-    bar.style.transform = `scaleX(${frac})`;
-    void bar.offsetWidth;
-    bar.style.transition = `transform ${ms}ms linear`;
-    bar.style.transform = 'scaleX(0)';
-  }
   welcomeTimer = setTimeout(hideWelcome, ms);
 }
 
 function pauseWelcomeTimer() {
+  if (!welcomeTimer) return;
   clearTimeout(welcomeTimer);
   welcomeTimer = null;
   welcomeLeftMs = Math.max(0, welcomeLeftMs - (performance.now() - welcomeStartedAt));
-  const bar = document.getElementById('welcomeTimerBar');
-  if (bar) {
-    const frac = Math.max(0, Math.min(1, welcomeLeftMs / WELCOME_MS));
-    bar.style.transition = 'none';
-    bar.style.transform = `scaleX(${frac})`;
+}
+
+function startWelcomeTyping() {
+  clearTimeout(welcomeTypeTimer);
+  const full = welcomeGreeting();
+  const titleEl = document.getElementById('welcomeTitle');
+  const caretEl = document.getElementById('welcomeCaret');
+  if (!titleEl || !caretEl || !welcomeEl) return;
+
+  if (reduceMotion) {
+    titleEl.textContent = full;
+    welcomeEl.classList.add('typed');
+    runWelcomeTimer(WELCOME_MS);
+    return;
   }
+
+  titleEl.textContent = '';
+  caretEl.className = 'welcome-caret blink';
+  welcomeTypeTimer = setTimeout(() => {
+    if (!welcomeVisible()) return;
+    caretEl.className = 'welcome-caret solid';
+    let idx = 0;
+    const step = () => {
+      if (!welcomeVisible()) return;
+      const ch = full[idx];
+      const span = document.createElement('span');
+      span.className = 'w-ch';
+      span.textContent = ch;
+      titleEl.appendChild(span);
+      idx++;
+      if (idx < full.length) {
+        const delay = ch === ',' ? 88 : ch === ' ' ? 22 : (21 + (idx % 3) * 3);
+        welcomeTypeTimer = setTimeout(step, delay);
+      } else {
+        caretEl.className = 'welcome-caret fade';
+        welcomeEl.classList.add('typed');
+        if (!welcomeEl.contains(document.activeElement) && !welcomeEl.matches(':hover')) {
+          runWelcomeTimer(WELCOME_MS);
+        }
+      }
+    };
+    step();
+  }, 110);
 }
 
 function showWelcome() {
+  clearTimeout(welcomeTimer);
+  clearTimeout(welcomeTypeTimer);
+  welcomeTimer = null;
+  welcomeTypeTimer = null;
   if (!welcomeEl) {
     welcomeEl = document.createElement('aside');
     welcomeEl.className = 'welcome';
@@ -127,27 +183,35 @@ function showWelcome() {
     welcomeEl.addEventListener('submit', onWelcomeSubmit);
     welcomeEl.addEventListener('pointerenter', pauseWelcomeTimer);
     welcomeEl.addEventListener('pointerleave', () => {
-      if (welcomeEl.classList.contains('show') && !welcomeEl.contains(document.activeElement)) runWelcomeTimer(Math.max(welcomeLeftMs, WELCOME_RESUME_MS));
+      if (welcomeEl.classList.contains('show') && welcomeEl.classList.contains('typed') && !welcomeEl.contains(document.activeElement)) {
+        runWelcomeTimer(Math.max(welcomeLeftMs, WELCOME_RESUME_MS));
+      }
     });
     welcomeEl.addEventListener('focusin', pauseWelcomeTimer);
     welcomeEl.addEventListener('focusout', () => {
       setTimeout(() => {
-        if (welcomeEl.classList.contains('show') && !welcomeEl.contains(document.activeElement) && !welcomeEl.matches(':hover')) {
+        if (welcomeEl.classList.contains('show') && welcomeEl.classList.contains('typed') && !welcomeEl.contains(document.activeElement) && !welcomeEl.matches(':hover')) {
           runWelcomeTimer(Math.max(welcomeLeftMs, WELCOME_RESUME_MS));
         }
       }, 0);
     });
   }
+  welcomeEl.classList.remove('show', 'typed');
   welcomeEl.innerHTML = welcomeHtml();
   placeWelcome();
-  requestAnimationFrame(() => welcomeEl.classList.add('show'));
-  runWelcomeTimer(WELCOME_MS);
+  requestAnimationFrame(() => {
+    if (!welcomeEl) return;
+    welcomeEl.classList.add('show');
+    startWelcomeTyping();
+  });
 }
 
 function hideWelcome() {
   clearTimeout(welcomeTimer);
+  clearTimeout(welcomeTypeTimer);
   welcomeTimer = null;
-  if (welcomeEl) welcomeEl.classList.remove('show');
+  welcomeTypeTimer = null;
+  if (welcomeEl) welcomeEl.classList.remove('show', 'typed');
 }
 
 const welcomeVisible = () => !!welcomeEl && welcomeEl.classList.contains('show');
@@ -167,8 +231,7 @@ function onWelcomeSubmit(e) {
   const v = document.getElementById('welcomeNameInput')?.value || '';
   if (!v.trim()) return;
   saveUserName(v);
-  welcomeEl.innerHTML = welcomeHtml();
-  runWelcomeTimer(WELCOME_RESUME_MS + 2000);
+  showWelcome();
 }
 
 function onWelcomeClick(e) {
@@ -176,8 +239,7 @@ function onWelcomeClick(e) {
   if (e.target.closest('[data-w-skip]')) {
     PREFS.nameAsked = true;
     savePrefs();
-    welcomeEl.innerHTML = welcomeHtml();
-    runWelcomeTimer(Math.max(welcomeLeftMs, WELCOME_RESUME_MS));
+    showWelcome();
     return;
   }
   if (e.target.closest('[data-w-all]')) { hideWelcome(); openDrawer('next'); return; }
@@ -189,7 +251,6 @@ function onWelcomeClick(e) {
   const id = row.dataset.wId;
   if (!S.nodes.some(n => n.id === id)) return;
   if (kind === 'nostep') {
-    // Straight to writing the missing step
     openDrawer('next');
     setTimeout(() => document.getElementById(`nx_${id}`)?.focus(), 30);
     return;
