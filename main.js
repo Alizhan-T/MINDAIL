@@ -17,6 +17,8 @@ const CONFIG_FILE = () => path.join(app.getPath('userData'), 'mind-os-config.jso
 const INBOX_FILE = '_inbox.md';
 const IGNORED_DIRS = new Set(['.obsidian', '.git', '.trash', 'node_modules', '.DS_Store']);
 const MAX_VAULT_FILES = 1500;
+// Folder nesting mind-os reads. Deep enough for real vaults; deeper folders are reported, never skipped silently.
+const MAX_FOLDER_DEPTH = 24;
 const RESCAN_MS = Number(process.env.MINDOS_RESCAN_MS) || 5000;
 
 let mainWindow = null;
@@ -122,7 +124,7 @@ function writeNoteFileSync(absPath, content) {
 
 function isWatchablePath(rel) {
   const parts = rel.split('/').filter(Boolean);
-  if (!parts.length || parts.length > 7) return false;
+  if (!parts.length || parts.length > MAX_FOLDER_DEPTH + 1) return false;
   return !parts.some(p => p.startsWith('.') || IGNORED_DIRS.has(p));
 }
 
@@ -296,15 +298,18 @@ function fromPosixRel(vaultDir, relPath) {
 }
 
 // ---------------- Vault Directory Scanning ----------------
-async function collectMarkdownFiles(rootDir, currentDir = rootDir, depth = 0) {
-  if (depth > 6) return [];
+async function collectMarkdownFiles(rootDir, currentDir = rootDir, depth = 0, stats = null) {
+  if (depth > MAX_FOLDER_DEPTH) {
+    if (stats) stats.deepFolders++;
+    return [];
+  }
   const entries = await fsp.readdir(currentDir, { withFileTypes: true });
   const results = [];
   for (const entry of entries) {
     if (entry.name.startsWith('.') || IGNORED_DIRS.has(entry.name)) continue;
     const full = path.join(currentDir, entry.name);
     if (entry.isDirectory()) {
-      const nested = await collectMarkdownFiles(rootDir, full, depth + 1);
+      const nested = await collectMarkdownFiles(rootDir, full, depth + 1, stats);
       results.push(...nested);
     } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
       const rel = toPosixRel(rootDir, full);
@@ -317,7 +322,8 @@ async function collectMarkdownFiles(rootDir, currentDir = rootDir, depth = 0) {
 
 async function readVault(vaultDir) {
   if (!vaultDir || !fs.existsSync(vaultDir)) return null;
-  const files = await collectMarkdownFiles(vaultDir);
+  const scanStats = { deepFolders: 0 };
+  const files = await collectMarkdownFiles(vaultDir, vaultDir, 0, scanStats);
   const totalFiles = files.length;
   const truncated = totalFiles > MAX_VAULT_FILES;
   const nodes = [];
@@ -349,7 +355,9 @@ async function readVault(vaultDir) {
     nodes,
     inbox,
     totalFiles,
-    truncated
+    truncated,
+    deepFolders: scanStats.deepFolders,
+    maxDepth: MAX_FOLDER_DEPTH
   };
 }
 

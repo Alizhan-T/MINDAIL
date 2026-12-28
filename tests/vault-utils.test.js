@@ -154,3 +154,39 @@ test('main.js symlink escape prevention works via realpath resolution', () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('renameWikilinkTargets updates plain, alias, heading and folder links but not links inside code', () => {
+  const text = [
+    'See [[Old]], [[old|the plan]] and [[Old#Goals]].',
+    'Path link: [[Projects/Old]] and [[Projects/Old.md|alias]].',
+    'Other folder stays: [[Archive/Old]] · other note stays: [[Older]]',
+    'Inline code: `[[Old]]` stays.',
+    '```md',
+    '[[Old]] in a code block stays',
+    '```',
+    'After code: [[Old]]'
+  ].join('\n');
+  const res = U.renameWikilinkTargets(text, {
+    oldName: 'Old', newName: 'New', oldPath: 'Projects/Old.md', newPath: 'Projects/New.md'
+  });
+  assert.equal(res.changed, true);
+  assert.equal(res.text, [
+    'See [[New]], [[New|the plan]] and [[New#Goals]].',
+    'Path link: [[Projects/New]] and [[Projects/New|alias]].',
+    'Other folder stays: [[Archive/Old]] · other note stays: [[Older]]',
+    'Inline code: `[[Old]]` stays.',
+    '```md',
+    '[[Old]] in a code block stays',
+    '```',
+    'After code: [[New]]'
+  ].join('\n'));
+
+  const none = U.renameWikilinkTargets('nothing to do [[Else]]', { oldName: 'Old', newName: 'New' });
+  assert.equal(none.changed, false);
+  assert.equal(none.text, 'nothing to do [[Else]]');
+});
+
+test('rawLinkNames ignores links inside code, like the reader does', () => {
+  const text = 'Real [[A]] and [[B|alias]]\n`[[C]]`\n```\n[[D]]\n```\n[[A#again]]';
+  assert.deepEqual(U.rawLinkNames(text), ['A', 'B']);
+});

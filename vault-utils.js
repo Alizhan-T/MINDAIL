@@ -38,18 +38,63 @@
     return String(inner || '').split('|')[0].split('#')[0].trim();
   }
 
+  // Calls mapFn(inner) for every [[inner]] outside code (``` fenced blocks and `inline code`),
+  // the same places the reader renders as links. mapFn returns the new inner text, or null to keep it.
+  function mapWikilinks(text, mapFn) {
+    let inFence = false;
+    let changed = false;
+    const out = String(text || '').split('\n').map(line => {
+      if (line.trim().startsWith('```')) {
+        inFence = !inFence;
+        return line;
+      }
+      if (inFence) return line;
+      return line.split(/(`[^`]+`)/).map((part, i) => {
+        if (i % 2 === 1) return part; // inline code span
+        return part.replace(/\[\[([^\]]+)\]\]/g, (full, inner) => {
+          const next = mapFn(inner);
+          if (next === null || next === undefined || next === inner) return full;
+          changed = true;
+          return `[[${next}]]`;
+        });
+      }).join('');
+    });
+    return { text: out.join('\n'), changed };
+  }
+
   function rawLinkNames(text) {
     const res = [];
     const seen = new Set();
-    for (const m of String(text || '').matchAll(/\[\[([^\]]+)\]\]/g)) {
-      const n = linkTarget(m[1]);
+    mapWikilinks(text, inner => {
+      const n = linkTarget(inner);
       const k = n.toLowerCase();
       if (n && !seen.has(k)) {
         seen.add(k);
         res.push(n);
       }
-    }
+      return null;
+    });
     return res;
+  }
+
+  // Point links at a renamed note: [[Old]], [[Old|alias]], [[Old#Heading]] and path links [[Folder/Old]].
+  // Links inside code are left alone. Returns { text, changed }.
+  function renameWikilinkTargets(text, { oldName, newName, oldPath = null, newPath = null } = {}) {
+    const stripMd = p => String(p || '').replace(/\.md$/i, '');
+    const oldNameLower = String(oldName || '').trim().toLowerCase();
+    const oldPathLower = stripMd(oldPath).toLowerCase();
+    const newPathNoExt = stripMd(newPath);
+    const cleanNew = String(newName || '').trim();
+    return mapWikilinks(text, inner => {
+      const sepIdx = inner.search(/[#|]/);
+      const target = (sepIdx >= 0 ? inner.slice(0, sepIdx) : inner).trim();
+      const rest = sepIdx >= 0 ? inner.slice(sepIdx) : '';
+      const targetLower = stripMd(target).toLowerCase();
+      if (target.includes('/')) {
+        return oldPathLower && newPathNoExt && targetLower === oldPathLower ? `${newPathNoExt}${rest}` : null;
+      }
+      return oldNameLower && cleanNew && targetLower === oldNameLower ? `${cleanNew}${rest}` : null;
+    });
   }
 
   // Deterministic, collision-resistant ID from a relative path (FNV-1a 64-bit pair fallback for browser;
@@ -368,6 +413,8 @@
     cleanNoteName,
     linkTarget,
     rawLinkNames,
+    mapWikilinks,
+    renameWikilinkTargets,
     hashPathId,
     parseMarkdownNote,
     serializeMarkdownNote,
