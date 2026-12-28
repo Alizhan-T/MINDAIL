@@ -614,6 +614,7 @@ function buildMenu() {
         { label: L('Editor', 'Редактор'), accelerator: 'CmdOrCtrl+3', click: () => sendMenu('mode-editor') },
         { type: 'separator' },
         { label: L('Toggle Reading / Edit View', 'Режим чтения / правки'), accelerator: 'CmdOrCtrl+E', click: () => sendMenu('toggle-preview') },
+        { label: L('Next Steps', 'Следующие шаги'), click: () => sendMenu('next-steps') },
         { label: L('Toggle Theme', 'Переключить тему'), accelerator: 'CmdOrCtrl+Shift+L', click: () => sendMenu('toggle-theme') },
         { type: 'separator' },
         { role: 'togglefullscreen', label: L('Toggle Full Screen', 'Полноэкранный режим') },
