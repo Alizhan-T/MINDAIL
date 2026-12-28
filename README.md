@@ -57,6 +57,7 @@ next: "Send the draft for review"
 - **Inbox:** jot down a quick thought and turn it into a note later. Stored in `_inbox.md`.
 - **Search and command palette (`⌘K`):** jump to any note or create one.
 - **Safe with other apps:** changes made to your files elsewhere (another editor, `git pull`, sync) show up on their own. If a note was changed in two places at once, nothing is overwritten: the other version is kept next to it as `Note (conflict YYYY-MM-DD HH-MM).md`. In the desktop app, deleted notes go to the Trash.
+- **Sync through GitHub (optional, desktop):** if your notes folder is a Git repository (for example a private GitHub repo), mind-os asks once and then keeps it in sync: your edits are committed and pushed a few seconds after you make them, and new notes from other devices (or from Claude) are pulled every minute and when you switch back to the window. If a note changed in both places, nothing is overwritten: the other version is kept next to it. Turn it on or off in **File → Sync with GitHub**; **File → Sync Now** (`⌘⇧S`) syncs at once. It uses your own Git login, the same as `git push` in Terminal.
 - **Dark and light themes,** with a black-and-white mode if you prefer no colour at all.
 - **Light on the battery:** the map stops using the CPU when it's paused, hidden or in Editor view.
 - **Demo vault** on first launch, so you can look around before opening your own folder.
@@ -139,6 +140,7 @@ No build step: `index.html` loads plain CSS and JavaScript files in order.
 | `js/` | App code as classic scripts that share top-level names, loaded in order: `config` → `i18n` → `math3d` → `demo` → `store` → `vault` → `shared` → `graph-build` → `graph-render` → `editor` → `explorer` → `drawer` → `next-steps` → `welcome` → `actions` → `controls` → `boot` |
 | `vault-utils.js` | Markdown, frontmatter and link logic shared by the web app, the desktop app and the tests |
 | `main.js`, `preload.js` | Electron: file access inside the vault, folder watching, native menu |
+| `git-sync.js` | Optional Git sync of the vault folder (commit, fetch, merge, push; conflicts kept as copies) |
 | `sw.js` | Offline cache for the web app |
 | `tests/` | `npm test`, no extra dependencies |
 
@@ -187,6 +189,7 @@ next: "Отправить черновик на проверку"
 - **Входящие:** быстро записать мысль и позже превратить её в заметку. Хранятся в `_inbox.md`.
 - **Поиск и палитра команд (`⌘K`):** перейти к любой заметке или создать новую.
 - **Безопасно с другими программами:** изменения в файлах, сделанные где-то ещё (другой редактор, `git pull`, синхронизация), подхватываются сами. Если заметку изменили в двух местах одновременно, ничего не перезаписывается: вторая версия сохраняется рядом как `Заметка (конфликт ГГГГ-ММ-ДД ЧЧ-ММ).md`. В десктоп-приложении удалённые заметки попадают в Корзину.
+- **Синхронизация через GitHub (по желанию, в десктоп-версии):** если папка с заметками — Git-репозиторий (например, приватный на GitHub), mind-os один раз спросит и дальше будет держать её в синхроне: твои правки через несколько секунд коммитятся и отправляются, а новые заметки с других устройств (или от Claude) забираются раз в минуту и при возврате в окно. Если заметку изменили в двух местах, ничего не перезаписывается: вторая версия сохраняется рядом. Включить и выключить — **Файл → Синхронизация с GitHub**, синхронизировать сразу — **Файл → Синхронизировать сейчас** (`⌘⇧S`). Используется твой обычный вход в Git, как у `git push` в Терминале.
 - **Тёмная и светлая темы,** а также чёрно-белый режим, если цвет не нужен совсем.
 - **Бережёт батарею:** карта не нагружает процессор, когда она на паузе, свёрнута или открыт режим Редактора.
 - **Демо-хранилище** при первом запуске, чтобы осмотреться до того, как открыть свою папку.
@@ -267,6 +270,7 @@ npm run dist   # собрать установщик под свою систе�
 | `js/` | Код приложения: обычные скрипты с общими именами верхнего уровня, по порядку: `config` → `i18n` → `math3d` → `demo` → `store` → `vault` → `shared` → `graph-build` → `graph-render` → `editor` → `explorer` → `drawer` → `next-steps` → `welcome` → `actions` → `controls` → `boot` |
 | `vault-utils.js` | Логика Markdown, frontmatter и ссылок, общая для веб-версии, десктопа и тестов |
 | `main.js`, `preload.js` | Electron: доступ к файлам внутри хранилища, слежение за папкой, меню |
+| `git-sync.js` | Необязательная синхронизация папки через Git (commit, fetch, merge, push; конфликты сохраняются копиями) |
 | `sw.js` | Офлайн-кэш веб-версии |
 | `tests/` | `npm test`, без дополнительных зависимостей |
 

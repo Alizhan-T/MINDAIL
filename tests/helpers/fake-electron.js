@@ -4,13 +4,14 @@ const os = require('node:os');
 const path = require('node:path');
 const Module = require('node:module');
 
-function loadMainWithFakeElectron() {
+function loadMainWithFakeElectron({ messageBoxResponse = 1 } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mindos-ext-'));
   const vault = path.join(tmp, 'vault');
   fs.mkdirSync(vault);
   const handlers = new Map();
   const syncHandlers = new Map();
   const sent = [];
+  const asked = [];
   let readyCb = null;
 
   class FakeWindow {
@@ -36,7 +37,10 @@ function loadMainWithFakeElectron() {
       quit() {}
     },
     BrowserWindow: FakeWindow,
-    dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [vault] }) },
+    dialog: {
+      showOpenDialog: async () => ({ canceled: false, filePaths: [vault] }),
+      showMessageBox: async () => { asked.push('git-sync'); return { response: messageBoxResponse }; }
+    },
     ipcMain: {
       handle: (ch, fn) => handlers.set(ch, fn),
       on: (ch, fn) => syncHandlers.set(ch, fn)
@@ -65,7 +69,7 @@ function loadMainWithFakeElectron() {
     await invoke('vault:close');
     fs.rmSync(tmp, { recursive: true, force: true });
   };
-  return { vault, invoke, invokeSync, sent, cleanup };
+  return { vault, invoke, invokeSync, sent, asked, cleanup };
 }
 
 module.exports = { loadMainWithFakeElectron };
