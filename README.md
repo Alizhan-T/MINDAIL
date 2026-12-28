@@ -48,6 +48,7 @@ next: "Send the draft for review"
 
 ### Features
 
+- **Next steps panel (`T`):** every active project with its next step in one list, the screen to open in the morning. Edit a step in place, tick it done (the matching checklist item gets ticked too), or take the first open checklist item as the next step.
 - **Three views:** Graph (the map), Split (map + editor side by side, resizable) and Editor (writing with a file list). Switch with `⌘1` / `⌘2` / `⌘3`.
 - **Markdown editor and reading view (`⌘E`):** headings, lists, checklists you can tick in reading view, quotes, code blocks, `#tags` (Cyrillic too).
 - **Links between notes:** `[[Note]]`, `[[Note|alias]]`, `[[Note#Heading]]`, `[[Folder/Note]]`. Each note shows its links and backlinks. Renaming a note renames the file and updates every link to it.
@@ -110,6 +111,7 @@ Pushing a tag like `v1.3.0` builds installers for macOS, Windows and Linux on Gi
 | `⌘E` | Edit ↔ reading view |
 | `⌘O` | Open a folder |
 | `⌘N` or `N` | New note |
+| `T` | Next steps panel |
 | `⌘K` or `/` | Command palette |
 | `⌘S` | Save now |
 | `F` / `R` / `Space` | Focus the selected note / reset the view / pause the map |
@@ -157,6 +159,7 @@ next: "Отправить черновик на проверку"
 
 ### Возможности
 
+- **Панель «Шаги» (`T`):** все проекты в работе и их следующие шаги одним списком — экран, который открываешь утром. Шаг можно поправить прямо там, отметить сделанным (совпадающий пункт чеклиста тоже отметится) или взять следующим шагом первый открытый пункт чеклиста.
 - **Три режима:** Граф (карта), Сплит (карта и редактор рядом, ширину можно менять) и Редактор (письмо со списком файлов). Переключение — `⌘1` / `⌘2` / `⌘3`.
 - **Markdown-редактор и режим чтения (`⌘E`):** заголовки, списки, чеклисты, которые можно отмечать прямо в режиме чтения, цитаты, блоки кода, `#теги` (и кириллические).
 - **Ссылки между заметками:** `[[Заметка]]`, `[[Заметка|алиас]]`, `[[Заметка#Заголовок]]`, `[[Папка/Заметка]]`. В каждой заметке видны её ссылки и обратные ссылки. При переименовании переименовывается файл и обновляются все ссылки на него.
@@ -217,6 +220,7 @@ npm run dist   # собрать установщик под свою систе�
 | `⌘E` | Правка ↔ чтение |
 | `⌘O` | Открыть папку |
 | `⌘N` или `N` | Новая заметка |
+| `T` | Панель «Шаги» |
 | `⌘K` или `/` | Палитра команд |
 | `⌘S` | Сохранить сейчас |
 | `F` / `R` / `Пробел` | Фокус на заметке / сброс вида / пауза карты |

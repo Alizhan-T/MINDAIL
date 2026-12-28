@@ -1419,6 +1419,23 @@ body.drawer-open aside.drawer {
 .inbox-text { flex: 1; overflow-wrap: anywhere; }
 .empty-note { font-size: 12px; color: var(--ink-3); padding: 6px 0; }
 
+/* Next Steps panel: every active project and what to do next */
+.next-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.next-card { border: 1px solid var(--border); border-radius: 8px; padding: 7px 8px 5px 10px; background: var(--surface-2); }
+.next-card.no-step { border-style: dashed; background: transparent; }
+.next-card-head { display: flex; align-items: center; gap: 7px; min-height: 20px; }
+.next-card-name { flex: 1; min-width: 0; text-align: left; font-size: 12.5px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next-card-name:hover { text-decoration: underline; text-underline-offset: 2px; }
+.next-card-meta { font-family: "JetBrains Mono", monospace; font-size: 10px; color: var(--ink-3); flex: none; }
+.next-card-row { display: flex; align-items: flex-start; gap: 4px; padding-left: 13.5px; }
+.next-card .next-input { font-size: 12.5px; min-height: 26px; padding: 3px 0; }
+.next-card .next-input::placeholder { color: var(--ink-3); }
+.next-card .icon-btn { width: 24px; height: 24px; margin-top: 1px; font-size: 12px; }
+.next-suggest { padding: 0 0 3px 13.5px; font-size: 11px; color: var(--ink-3); }
+.next-suggest button { color: var(--ink-2); text-decoration: underline dotted; text-underline-offset: 2px; text-align: left; }
+.next-suggest button:hover { color: var(--ink); }
+.next-footer { margin: 12px 0 0; font-size: 11px; color: var(--ink-3); }
+
 /* Customize Popover */
 .popover {
   position: fixed;
@@ -1746,6 +1763,10 @@ body[data-mode="split"] .demo-bar {
 
     <div class="tb-right">
       <button class="btn" id="installBtn" data-i18n="install" hidden>Install</button>
+      <button class="btn" id="nextToggleBtn" data-i18n-title="nextBtnTitle" title="Next steps of active projects (T)">
+        <span class="hide-sm" data-i18n="nextBtn">Next</span>
+        <span class="badge" id="nextBadge">0</span>
+      </button>
       <button class="btn" id="inboxToggleBtn" data-i18n-title="inbox" title="Inbox">
         <span class="hide-sm" data-i18n="inbox">Inbox</span>
         <span class="badge" id="inboxBadge">0</span>
@@ -1916,6 +1937,7 @@ body[data-mode="split"] .demo-bar {
   <div class="drawer-top">
     <div class="drawer-tabs">
       <button class="drawer-tab active" data-tab="node" data-i18n="tabNote">Note</button>
+      <button class="drawer-tab" data-tab="next" data-i18n="tabNext">Next steps</button>
       <button class="drawer-tab" data-tab="list" data-i18n="tabAll">All</button>
       <button class="drawer-tab" data-tab="inbox" data-i18n="inbox">Inbox</button>
     </div>
@@ -2013,6 +2035,12 @@ body[data-mode="split"] .demo-bar {
       clearLocal: 'Clear local data',
       confirmClearLocal: 'Clear all local data?',
       tabNote: 'Note', tabAll: 'All',
+      tabNext: 'Next steps', nextBtn: 'Next', nextBtnTitle: 'Next steps of active projects (T)',
+      nextActiveLabel: 'Active · next step', nextMissingLabel: 'No next step yet',
+      nextNonePh: 'What is the next step?', nextDoneTitle: 'Step done: clear it and set the next one',
+      nextFromChecklist: 'From the checklist:', nextOpenTitle: 'Open note',
+      nextEmpty: 'No active projects. Set a note to “Active” and it shows up here with its next step.',
+      toastStepDone: 'Done: “{s}”. What is next?', nextTickedSuffix: ' Ticked in the checklist.',
       closePanel: 'Close panel (Esc)',
       cmdPlaceholder: 'Find a note or create a new one…',
       untitled: 'Untitled',
@@ -2142,6 +2170,12 @@ body[data-mode="split"] .demo-bar {
       clearLocal: 'Очистить локальное',
       confirmClearLocal: 'Точно очистить всё?',
       tabNote: 'Заметка', tabAll: 'Все',
+      tabNext: 'Шаги', nextBtn: 'Шаги', nextBtnTitle: 'Следующие шаги по проектам в работе (T)',
+      nextActiveLabel: 'В работе · следующий шаг', nextMissingLabel: 'Без следующего шага',
+      nextNonePh: 'Какой следующий шаг?', nextDoneTitle: 'Шаг сделан: очистить и задать следующий',
+      nextFromChecklist: 'Из чеклиста:', nextOpenTitle: 'Открыть заметку',
+      nextEmpty: 'Нет проектов в работе. Поставь заметке статус «В работе», и она появится здесь со своим следующим шагом.',
+      toastStepDone: 'Сделано: «{s}». Какой следующий шаг?', nextTickedSuffix: ' Отмечено в чеклисте.',
       closePanel: 'Закрыть панель (Esc)',
       cmdPlaceholder: 'Найти заметку или создать новую…',
       untitled: 'Без названия',
@@ -3439,6 +3473,7 @@ body[data-mode="split"] .demo-bar {
       : `${t('emptyTelemetryPrefix')} · ${S.inbox.length} ${t('inboxAbbr')}`;
 
     document.getElementById('inboxBadge').textContent = S.inbox.length;
+    document.getElementById('nextBadge').textContent = S.nodes.filter(n => n.status === 'work').length;
 
     const demoBar = document.getElementById('demoBar');
     const exitDemoBtn = document.getElementById('exitDemoBtn');
@@ -4840,6 +4875,7 @@ body[data-mode="split"] .demo-bar {
       syncDrawerTabs();
     }
     if (drawerTab === 'inbox') renderDrawerInbox();
+    else if (drawerTab === 'next') renderDrawerNext();
     else if (drawerTab === 'list' || !cur()) {
       if (drawerTab === 'node' && !cur()) { drawerTab = 'list'; syncDrawerTabs(); }
       renderDrawerList();
@@ -4884,6 +4920,147 @@ body[data-mode="split"] .demo-bar {
       if (!b) return;
       listFilter = b.dataset.lf;
       renderDrawerList();
+    });
+  }
+
+  // ==================== NEXT STEPS PANEL ====================
+  // Every active project with its next step, to open in the morning and see what to do.
+  function firstOpenTask(node) {
+    let inFence = false;
+    for (const line of String(node.notes || '').split('\n')) {
+      if (line.trim().startsWith('```')) { inFence = !inFence; continue; }
+      if (inFence) continue;
+      const m = line.match(/^\s*[-*]\s+\[ \]\s+(.+)$/);
+      if (m && m[1].trim()) return m[1].trim();
+    }
+    return '';
+  }
+
+  // Checklist text without [[ ]] and simple formatting, so it reads well as a next step
+  const plainTaskText = s => String(s || '')
+    .replace(/\[\[([^\]]+)\]\]/g, (_m, inner) => (inner.includes('|') ? inner.split('|').slice(1).join('|') : linkTarget(inner)).trim())
+    .replace(/\*\*|__|~~|`/g, '')
+    .trim();
+
+  // Clears the step; if the note has the same open checklist item, ticks it too
+  function completeNextStep(node) {
+    const step = String(node.next || '').trim();
+    if (!step) return;
+    const key = step.toLowerCase();
+    const lines = String(node.notes || '').split('\n');
+    let inFence = false;
+    let ticked = false;
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].trim().startsWith('```')) { inFence = !inFence; continue; }
+      if (inFence) continue;
+      const m = lines[i].match(/^(\s*[-*]\s+)\[ \](\s+)(.+)$/);
+      if (m && plainTaskText(m[3]).toLowerCase() === key) {
+        lines[i] = `${m[1]}[x]${m[2]}${m[3]}`;
+        ticked = true;
+        break;
+      }
+    }
+    if (ticked) node.notes = lines.join('\n');
+    node.next = '';
+    dirty = true;
+    save(node, true);
+    renderAllViews();
+    const inp = document.getElementById(`nx_${node.id}`);
+    if (inp) inp.focus({ preventScroll: false });
+    showToast(t('toastStepDone').replace('{s}', step) + (ticked ? t('nextTickedSuffix') : ''));
+  }
+
+  function setNextStep(node, text) {
+    node.next = String(text || '').replace(/\r?\n/g, ' ');
+    dirty = true;
+    save(node);
+  }
+
+  function handleNextActionClick(e) {
+    if (drawerTab !== 'next') return false;
+    const open = e.target.closest('[data-next-open]');
+    if (open) {
+      selectNode(open.dataset.nextOpen, PREFS.mode === 'graph');
+      return true;
+    }
+    const done = e.target.closest('[data-next-done]');
+    if (done) {
+      const node = S.nodes.find(n => n.id === done.dataset.nextDone);
+      if (node) completeNextStep(node);
+      return true;
+    }
+    const use = e.target.closest('[data-next-use]');
+    if (use) {
+      const node = S.nodes.find(n => n.id === use.dataset.nextUse);
+      if (node) {
+        setNextStep(node, plainTaskText(firstOpenTask(node)));
+        save(node, true);
+        renderAllViews();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function renderDrawerNext() {
+    const sortByName = (a, b) => a.name.localeCompare(b.name, PREFS.lang === 'ru' ? 'ru' : 'en');
+    const active = S.nodes.filter(n => n.status === 'work');
+    const withStep = active.filter(n => n.next.trim()).sort(sortByName);
+    const noStep = active.filter(n => !n.next.trim()).sort(sortByName);
+    const count = st => S.nodes.filter(n => n.status === st).length;
+    const footer = `${statusLabel('idea')}: ${count('idea')} · ${statusLabel('pause')}: ${count('pause')} · ${statusLabel('done')}: ${count('done')}`;
+
+    const card = n => {
+      const stats = noteStats(n);
+      const hasStep = !!n.next.trim();
+      const suggestion = hasStep ? '' : plainTaskText(firstOpenTask(n));
+      return `
+        <li class="next-card ${hasStep ? '' : 'no-step'}" data-next-id="${esc(n.id)}">
+          <div class="next-card-head">
+            <span class="dot dot-work"></span>
+            <button type="button" class="next-card-name" data-next-open="${esc(n.id)}" title="${esc(t('nextOpenTitle'))}">${esc(n.name)}</button>
+            ${stats.tasksTotal ? `<span class="next-card-meta">${stats.tasksDone}/${stats.tasksTotal} ✓</span>` : ''}
+          </div>
+          <div class="next-card-row">
+            <textarea class="next-input" id="nx_${esc(n.id)}" data-next-edit="${esc(n.id)}" rows="1" placeholder="${esc(t('nextNonePh'))}">${esc(n.next)}</textarea>
+            ${hasStep ? `<button type="button" class="icon-btn" data-next-done="${esc(n.id)}" title="${esc(t('nextDoneTitle'))}" aria-label="${esc(t('nextDoneTitle'))}">✓</button>` : ''}
+          </div>
+          ${suggestion ? `<div class="next-suggest">${esc(t('nextFromChecklist'))} <button type="button" data-next-use="${esc(n.id)}">${esc(suggestion)}</button></div>` : ''}
+        </li>`;
+    };
+
+    drawerBody.innerHTML = active.length ? `
+      <div class="field-label" style="margin-top:0;"><span>${esc(t('nextActiveLabel'))}</span><span>${withStep.length}/${active.length}</span></div>
+      ${withStep.length ? `<ul class="next-list">${withStep.map(card).join('')}</ul>` : ''}
+      ${noStep.length ? `
+        <div class="field-label"${withStep.length ? '' : ' style="margin-top:0;"'}><span>${esc(t('nextMissingLabel'))}</span><span>${noStep.length}</span></div>
+        <ul class="next-list">${noStep.map(card).join('')}</ul>` : ''}
+      <p class="next-footer">${esc(footer)}</p>
+    ` : `<p class="empty-note">${esc(t('nextEmpty'))}</p><p class="next-footer">${esc(footer)}</p>`;
+
+    drawerBody.querySelectorAll('.next-card').forEach(cardEl => {
+      const id = cardEl.dataset.nextId;
+      cardEl.addEventListener('mouseenter', () => { hoveredId = id; wake(2, false); });
+      cardEl.addEventListener('mouseleave', () => { if (hoveredId === id) { hoveredId = null; wake(2, false); } });
+    });
+    drawerBody.querySelectorAll('[data-next-edit]').forEach(ta => {
+      const node = S.nodes.find(n => n.id === ta.dataset.nextEdit);
+      const size = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+      size();
+      ta.addEventListener('input', () => { if (node) { setNextStep(node, ta.value); size(); } });
+      ta.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); ta.blur(); }
+      });
+      // Leaving the field: save now, and if a step was added or cleared, move the card to the right group
+      ta.addEventListener('blur', () => {
+        if (!node) return;
+        save(node, true);
+        const cardEl = ta.closest('.next-card');
+        const wasEmpty = cardEl?.classList.contains('no-step');
+        if (wasEmpty === !!node.next.trim()) {
+          setTimeout(() => { if (drawerOpen && drawerTab === 'next') renderAllViewsKeepingFocus(); }, 0);
+        }
+      });
     });
   }
 
@@ -4994,6 +5171,7 @@ body[data-mode="split"] .demo-bar {
   }
 
   drawerBody.addEventListener('click', e => {
+    if (handleNextActionClick(e)) return;
     if (handleInboxActionClick(e)) return;
     const go = e.target.closest('[data-go]');
     if (go && drawerTab === 'node') { selectNode(go.dataset.go, true); return; }
@@ -5184,6 +5362,11 @@ body[data-mode="split"] .demo-bar {
     if (drawerOpen && drawerTab === 'list') { closeDrawer(); resetCamera(true); }
     else openDrawer('list');
   };
+  function toggleNextSteps() {
+    if (drawerOpen && drawerTab === 'next') { closeDrawer(); resetCamera(true); }
+    else openDrawer('next');
+  }
+  document.getElementById('nextToggleBtn').onclick = toggleNextSteps;
   document.getElementById('inboxToggleBtn').onclick = () => {
     if (drawerOpen && drawerTab === 'inbox') { closeDrawer(); resetCamera(true); }
     else openDrawer('inbox');
@@ -5532,6 +5715,7 @@ body[data-mode="split"] .demo-bar {
     else if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') { if (PREFS.mode !== 'editor') document.getElementById('focusBtn').click(); }
     else if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') { if (PREFS.mode !== 'editor') document.getElementById('resetViewBtn').click(); }
     else if (e.key === 'n' || e.key === 'N' || e.key === 'т' || e.key === 'Т') { e.preventDefault(); addAndEditNode(); }
+    else if (e.code === 'KeyT' && !mod && !e.altKey) { e.preventDefault(); toggleNextSteps(); }
   });
 
   // Electron Native Menu Bridge
@@ -5540,6 +5724,7 @@ body[data-mode="split"] .demo-bar {
       if (action === 'new-note') addAndEditNode();
       else if (action === 'open-vault') openFolderVault();
       else if (action === 'reload-vault') reloadFolderVault();
+      else if (action === 'next-steps') toggleNextSteps();
       else if (action === 'mode-graph') setMode('graph');
       else if (action === 'mode-split') setMode('split');
       else if (action === 'mode-editor') setMode('editor');
