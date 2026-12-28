@@ -19,7 +19,7 @@
 <a id="english"></a>
 ## English
 
-mind-os is a free, open-source app for people who juggle several projects and keep notes about them. Each note can be a project with a **status** (Active, Idea, Paused, Done) and a **next step**. The map shows all your notes at once: active projects orbit close to the centre, paused ones drift on the outer rings, and lines show which notes link to each other.
+mind-os is a free, open-source app for people who juggle several projects and keep notes about them. Each note can be a project with a **status** (Active, Idea, Paused, Done) and a **next step**. The map shows all your notes at once and answers three questions at a glance: what is active (the inner orbit), what is stuck (an amber ring), and where a next step is missing.
 
 Your notes stay ordinary Markdown files in a folder on your computer. No account, no cloud, no lock-in.
 
@@ -48,6 +48,7 @@ next: "Send the draft for review"
 
 ### Features
 
+- **A map that means something:** the orbit is the status (Active inside, then Ideas, Paused, and Done faintly at the edge). Brightness shows how recently a note was edited. An active project untouched for 7 days gets a dashed amber ring; one without a next step has a hollow centre. Active projects show their next step under the name.
 - **Next steps panel (`T`):** every active project with its next step in one list, the screen to open in the morning. Edit a step in place, tick it done (the matching checklist item gets ticked too), or take the first open checklist item as the next step.
 - **Three views:** Graph (the map), Split (map + editor side by side, resizable) and Editor (writing with a file list). Switch with `⌘1` / `⌘2` / `⌘3`.
 - **Markdown editor and reading view (`⌘E`):** headings, lists, checklists you can tick in reading view, quotes, code blocks, `#tags` (Cyrillic too).
@@ -64,7 +65,7 @@ next: "Send the draft for review"
 <p align="center">
   <img src="docs/screenshots/graph-3d-dark.png" alt="The project map in 3D" width="100%" />
   <br />
-  <sub>The map: each dot is a note, lines are links between them</sub>
+  <sub>The map: active projects in the centre with their next steps, older notes fade, lines are links</sub>
 </p>
 
 | Light theme | Editor view with file list and inbox |
@@ -130,7 +131,7 @@ On Windows and Linux use `Ctrl` instead of `⌘`.
 <a id="русский"></a>
 ## Русский
 
-mind-os — бесплатное open-source приложение для тех, кто ведёт несколько проектов и пишет по ним заметки. Любая заметка может быть проектом со **статусом** (В работе, Идея, Пауза, Готово) и **следующим шагом**. Карта показывает все заметки сразу: проекты в работе вращаются ближе к центру, отложенные — на дальних орбитах, а линии показывают, какие заметки ссылаются друг на друга.
+mind-os — бесплатное open-source приложение для тех, кто ведёт несколько проектов и пишет по ним заметки. Любая заметка может быть проектом со **статусом** (В работе, Идея, Пауза, Готово) и **следующим шагом**. Карта показывает все заметки сразу и с первого взгляда отвечает на три вопроса: что в работе (внутренняя орбита), что застряло (янтарное кольцо) и где не хватает следующего шага.
 
 Заметки остаются обычными Markdown-файлами в папке на твоём компьютере. Без аккаунта, без облака и без привязки к приложению.
 
@@ -159,6 +160,7 @@ next: "Отправить черновик на проверку"
 
 ### Возможности
 
+- **Карта со смыслом:** орбита — это статус (в центре «В работе», дальше «Идеи», «Пауза», а «Готово» еле видно на краю). Яркость показывает, давно ли заметку правили. Проект в работе, который не трогали 7 дней, получает пунктирное янтарное кольцо, а проект без следующего шага — пустой центр. Под проектами в работе виден их следующий шаг.
 - **Панель «Шаги» (`T`):** все проекты в работе и их следующие шаги одним списком — экран, который открываешь утром. Шаг можно поправить прямо там, отметить сделанным (совпадающий пункт чеклиста тоже отметится) или взять следующим шагом первый открытый пункт чеклиста.
 - **Три режима:** Граф (карта), Сплит (карта и редактор рядом, ширину можно менять) и Редактор (письмо со списком файлов). Переключение — `⌘1` / `⌘2` / `⌘3`.
 - **Markdown-редактор и режим чтения (`⌘E`):** заголовки, списки, чеклисты, которые можно отмечать прямо в режиме чтения, цитаты, блоки кода, `#теги` (и кириллические).

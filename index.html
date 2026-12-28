@@ -2035,6 +2035,8 @@ body[data-mode="split"] .demo-bar {
       clearLocal: 'Clear local data',
       confirmClearLocal: 'Clear all local data?',
       tabNote: 'Note', tabAll: 'All',
+      beltWork: 'Active', beltIdea: 'Ideas', beltPause: 'Paused', beltDone: 'Done',
+      graphNoStep: 'no next step', graphDaysAgo: '{n} d ago', graphStalled: 'untouched for {n} days',
       tabNext: 'Next steps', nextBtn: 'Next', nextBtnTitle: 'Next steps of active projects (T)',
       nextActiveLabel: 'Active · next step', nextMissingLabel: 'No next step yet',
       nextNonePh: 'What is the next step?', nextDoneTitle: 'Step done: clear it and set the next one',
@@ -2170,6 +2172,8 @@ body[data-mode="split"] .demo-bar {
       clearLocal: 'Очистить локальное',
       confirmClearLocal: 'Точно очистить всё?',
       tabNote: 'Заметка', tabAll: 'Все',
+      beltWork: 'В работе', beltIdea: 'Идеи', beltPause: 'Пауза', beltDone: 'Готово',
+      graphNoStep: 'нет следующего шага', graphDaysAgo: '{n} дн. назад', graphStalled: 'не трогали {n} дн.',
       tabNext: 'Шаги', nextBtn: 'Шаги', nextBtnTitle: 'Следующие шаги по проектам в работе (T)',
       nextActiveLabel: 'В работе · следующий шаг', nextMissingLabel: 'Без следующего шага',
       nextNonePh: 'Какой следующий шаг?', nextDoneTitle: 'Шаг сделан: очистить и задать следующий',
@@ -2333,7 +2337,20 @@ body[data-mode="split"] .demo-bar {
   const V3_DEFAULT = () => mul3(Rx(-0.44), Ry(0.28));
 
   // Universal Demo Constellation (supports rich Markdown: headings, checklists, tags, [[links]])
+  // Demo notes get believable "last edited" times so the map shows fresh, faded and stalled projects
   function createDemoState(lang = 'en') {
+    const state = createDemoStateRaw(lang);
+    const day = 86400000;
+    const ageDays = { 'd-design': 11, 'd-goals': 3 };
+    const byStatus = { work: 0.2, idea: 9, pause: 34, done: 21 };
+    state.nodes.forEach((n, i) => {
+      const age = ageDays[n.id] ?? (byStatus[n.status] ?? 2) + (i % 3) * 2;
+      n.mtime = Date.now() - age * day;
+    });
+    return state;
+  }
+
+  function createDemoStateRaw(lang = 'en') {
     const mk = (id, name, status, ph, next, notes) => ({ id, name, status, ph, next, notes });
     if (lang === 'en') {
       return {
@@ -2499,7 +2516,8 @@ body[data-mode="split"] .demo-bar {
         status: Object.prototype.hasOwnProperty.call(STATUSES, n.status) ? n.status : 'idea',
         ph: Number.isFinite(n.ph) ? n.ph : Math.random() * Math.PI * 2,
         next: String(n.next ?? ''),
-        notes: String(n.notes ?? '')
+        notes: String(n.notes ?? ''),
+        mtime: Number.isFinite(n.mtime) ? n.mtime : null // last edit, for fading old notes on the map
       };
     });
   }
@@ -2596,7 +2614,7 @@ body[data-mode="split"] .demo-bar {
       const text = await file.text();
       knownWeb.set(rel, { text, lastModified: file.lastModified });
       if (isInbox) inbox = U.parseInboxMd(text, uid);
-      else nodes.push(U.parseMarkdownNote(text, rel));
+      else nodes.push({ ...U.parseMarkdownNote(text, rel), mtime: file.lastModified });
     }, scanStats);
 
     return {
@@ -2712,6 +2730,7 @@ body[data-mode="split"] .demo-bar {
         node.next = fresh.next;
         node.extraFrontmatter = fresh.extraFrontmatter;
         if (Number.isFinite(c.note.ph)) node.ph = c.note.ph;
+        node.mtime = Number.isFinite(c.note.mtime) ? c.note.mtime : Date.now();
         enqueueNodeOp(node.id, () => ack(c.rel, c.token));
         touched++;
       } else {
@@ -2766,7 +2785,7 @@ body[data-mode="split"] .demo-bar {
         if (known && known.text === text) { known.lastModified = file.lastModified; return; }
         const token = { text, lastModified: file.lastModified };
         if (rel.toLowerCase() === '_inbox.md') inbox = { rel, token, items: U.parseInboxMd(text, uid) };
-        else changed.push({ rel, token, note: U.parseMarkdownNote(text, rel) });
+        else changed.push({ rel, token, note: { ...U.parseMarkdownNote(text, rel), mtime: file.lastModified } });
       });
       if (handle !== webDirHandle) return;
       const removed = [...knownWeb.keys()].filter(rel => !seen.has(rel));
@@ -3113,6 +3132,7 @@ body[data-mode="split"] .demo-bar {
 
   function save(changedNode = null, immediateDisk = false) {
     wake(2, false);
+    if (changedNode) changedNode.mtime = Date.now();
     if (S.demo) {
       const dt = document.getElementById('demoText');
       if (dt) dt.textContent = t('demoUnsaved');
@@ -3183,7 +3203,9 @@ body[data-mode="split"] .demo-bar {
       ink3: dark ? '#686875' : '#848490',
       workRgb: mono ? (dark ? '255,255,255' : '12,12,16') : (dark ? '255,98,36' : '217,72,15'),
       doneRgb: mono ? (dark ? '195,195,205' : '70,70,78') : (dark ? '46,196,146' : '14,138,98'),
-      pauseRgb: dark ? '138,138,150' : '120,120,132'
+      pauseRgb: dark ? '138,138,150' : '120,120,132',
+      // "stalled" marker: active project untouched for a week (amber, distinct from the ember of Active)
+      stallRgb: mono ? (dark ? '255,255,255' : '12,12,16') : (dark ? '242,184,75' : '168,108,8')
     };
     document.getElementById('metaTheme').setAttribute('content', TOK.bg);
 
@@ -3293,28 +3315,45 @@ body[data-mode="split"] .demo-bar {
     }
     document.getElementById('hrDot').className = `dot ${STATUSES[nd.status].dot}`;
     document.getElementById('hrName').textContent = nd.name;
-    document.getElementById('hrNext').textContent = nd.next ? `· ${nd.next}` : `· ${statusLabel(nd.status)}`;
+    const hub = G?.hubs?.find(h => h.node === nd);
+    const stalledNote = hub?.stalled ? ` · ${t('graphStalled').replace('{n}', Math.floor(hub.days))}` : '';
+    document.getElementById('hrNext').textContent = (nd.next ? `· ${nd.next}` : `· ${statusLabel(nd.status)}`) + stalledNote;
     box.classList.add('visible');
   }
+
+  const DAY_MS = 86400000;
+  const STALLED_DAYS = 7; // an active project untouched this long gets the amber "stalled" ring
+  const ORBIT_BELTS = { work: [92, 168], idea: [200, 268], pause: [290, 332], done: [354, 388] };
+  const BELT_LABEL_KEYS = { work: 'beltWork', idea: 'beltIdea', pause: 'beltPause', done: 'beltDone' };
 
   function buildGraph() {
     dirty = false;
     const hubs = [], stars = [], localEdges = [], linkEdges = [], flowEdges = [];
-    const n = S.nodes.length;
+    const now = Date.now();
+    const statusCount = {};
+    for (const nd of S.nodes) statusCount[nd.status] = (statusCount[nd.status] || 0) + 1;
+    const statusRank = {};
 
     S.nodes.forEach((node, i) => {
       const r = rng(node.id);
       const st = STATUSES[node.status] || STATUSES.idea;
-      const ringBias = node.status === 'work' ? 0.24 + (i % 4) * 0.14 :
-                       node.status === 'pause' ? 0.72 + (i % 3) * 0.09 :
-                       0.32 + ((i + 0.5) / Math.max(n, 1)) * 0.62;
-      const R = 105 + ringBias * 245;
+      // The orbit says the status: Active inside, then Ideas, Paused, and Done at the edge
+      const [lo, hi] = ORBIT_BELTS[node.status] || ORBIT_BELTS.idea;
+      const rank = statusRank[node.status] = (statusRank[node.status] ?? -1) + 1;
+      const R = lo + (hi - lo) * ((rank + 0.5) / Math.max(1, statusCount[node.status] || 1));
       const tilt = ((i % 2 === 0 ? 1 : -1) * (0.22 + r() * 0.62));
       const M3 = mul3(Ry(i * 2.39996 + r() * 0.35), Rx(tilt));
+      // Brightness says how recently the note was edited
+      const days = Number.isFinite(node.mtime) ? Math.max(0, (now - node.mtime) / DAY_MS) : null;
+      let fresh = days === null ? 1 : 1 - 0.55 * clamp01((days - 1) / 29);
+      if (node.status === 'done') fresh *= 0.55;
       hubs.push({
         node, R, M3,
         ph: typeof node.ph === 'number' ? node.ph : r() * Math.PI * 2,
         sp: st.spd, br: st.br,
+        days, fresh,
+        stalled: node.status === 'work' && days !== null && days >= STALLED_DAYS,
+        noStep: node.status === 'work' && !String(node.next || '').trim(),
         w: [0, 0, 0], s: [0, 0, 1], lineCount: 0, linkCount: 0
       });
     });
@@ -3746,7 +3785,7 @@ body[data-mode="split"] .demo-bar {
       ctx.lineWidth = 0.75;
       for (const H of G.hubs) {
         const dm = subDim(H.node.id);
-        const a = (focusHub && H === focusHub ? 0.22 : (0.032 + 0.038 * H.br)) * dm * introRingA;
+        const a = (focusHub && H === focusHub ? 0.22 : (0.032 + 0.038 * H.br) * H.fresh) * dm * introRingA;
         ctx.strokeStyle = `rgba(${TOK.rgb},${a.toFixed(3)})`;
         ctx.beginPath();
         if (is3D) {
@@ -3763,11 +3802,29 @@ body[data-mode="split"] .demo-bar {
       }
     }
 
+    // 2D map: name each orbit belt once, so position reads as status
+    if (!is3D && introRingA > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.font = '500 9px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = TOK.ink;
+      for (const [st, [lo, hi]] of Object.entries(ORBIT_BELTS)) {
+        if (!G.hubs.some(hb => hb.node.status === st)) continue;
+        const y = sunS[1] - ((lo + hi) / 2) * introSpread * baseScale;
+        if (y < 56 || y > H - 40) continue;
+        ctx.globalAlpha = 0.34 * introRingA * (focusHub ? 0.6 : 1);
+        ctx.fillText(t(BELT_LABEL_KEYS[st]).toUpperCase(), sunS[0], y);
+      }
+      ctx.restore();
+    }
+
     // Core spokes
     if (webAlpha > 0.005) {
       ctx.lineWidth = 0.55;
       for (const H of G.hubs) {
-        const a = (H.node.status === 'work' ? 0.085 : 0.038) * webAlpha * subDim(H.node.id);
+        const a = (H.node.status === 'work' ? 0.085 : 0.038) * H.fresh * webAlpha * subDim(H.node.id);
         ctx.strokeStyle = `rgba(${TOK.rgb},${a.toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(sunS[0], sunS[1]);
@@ -3967,7 +4024,7 @@ body[data-mode="split"] .demo-bar {
     if (introStarA > 0.01) {
       for (const st of G.stars) {
         const k = st.s[2], sz = (st.real ? 10 : 7) * k * zs * (0.65 + 0.35 * glowScale);
-        ctx.globalAlpha = depthAlpha(k) * (st.real ? 0.78 : 0.40) * subDim(st.H.node.id) * introStarA;
+        ctx.globalAlpha = depthAlpha(k) * (st.real ? 0.78 : 0.40) * st.H.fresh * subDim(st.H.node.id) * introStarA;
         ctx.drawImage(SPR.star, st.s[0] - sz / 2, st.s[1] - sz / 2, sz, sz);
       }
 
@@ -3978,7 +4035,7 @@ body[data-mode="split"] .demo-bar {
         const isHov = H.node.id === hoveredId;
         const spr = st === 'work' ? SPR.work : st === 'done' ? SPR.done : st === 'pause' ? SPR.pause : SPR.star;
         const sz = (st === 'work' ? 38 : st === 'done' ? 30 : st === 'idea' ? 27 : 22) * (isSel || isHov ? 1.18 : 1) * k * zs * (0.65 + 0.35 * glowScale);
-        const vis = Math.max(0.50, depthAlpha(k) * (0.58 + 0.42 * H.br) * subDim(H.node.id));
+        const vis = Math.max(0.50, depthAlpha(k) * (0.58 + 0.42 * H.br) * subDim(H.node.id)) * (isSel || isHov ? 1 : H.fresh);
         ctx.globalAlpha = vis * introStarA;
         ctx.drawImage(spr, H.s[0] - sz / 2, H.s[1] - sz / 2, sz, sz);
 
@@ -3996,8 +4053,16 @@ body[data-mode="split"] .demo-bar {
         ctx.fillStyle = TOK.dark ? '#FFFFFF' : TOK.ink;
         ctx.globalAlpha = Math.min(1, vis * 1.05) * introStarA;
         ctx.beginPath();
-        ctx.arc(H.s[0], H.s[1], (st === 'work' || isSel ? 2.1 : 1.6) * Math.min(1.2, k), 0, Math.PI * 2);
-        ctx.fill();
+        if (H.noStep) {
+          // Active but no next step: hollow core, "something is missing here"
+          ctx.strokeStyle = ctx.fillStyle;
+          ctx.lineWidth = 1.1;
+          ctx.arc(H.s[0], H.s[1], 3.1 * Math.min(1.2, k), 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.arc(H.s[0], H.s[1], (st === 'work' || isSel ? 2.1 : 1.6) * Math.min(1.2, k), 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
 
@@ -4054,8 +4119,9 @@ body[data-mode="split"] .demo-bar {
       ctx.textBaseline = 'middle';
       const canvasH = H;
       const sortedHubs = [...G.hubs].sort((a, b) => {
-        const aP = (a.node.id === S.sel || a.node.id === hoveredId) ? 10 : a.s[2];
-        const bP = (b.node.id === S.sel || b.node.id === hoveredId) ? 10 : b.s[2];
+        // Selected/hovered first, then active projects (their next step matters most), then the rest
+        const aP = (a.node.id === S.sel || a.node.id === hoveredId) ? 10 : a.s[2] + (a.node.status === 'work' ? 2 : 0);
+        const bP = (b.node.id === S.sel || b.node.id === hoveredId) ? 10 : b.s[2] + (b.node.status === 'work' ? 2 : 0);
         return bP - aP;
       });
       const placedLabels = [{ x: sunS[0], y: sunS[1], w: 40, h: 40 }];
@@ -4098,24 +4164,61 @@ body[data-mode="split"] .demo-bar {
             ctx.arc(sx, sy, 3.6 * k, 0, Math.PI * 2);
             ctx.stroke();
           } else {
-            ctx.fillStyle = hub.node.status === 'work' && !TOK.mono ? `rgb(${TOK.workRgb})`
-                          : hub.node.status === 'done' && !TOK.mono ? `rgb(${TOK.doneRgb})` : TOK.ink;
+            const dotColor = hub.node.status === 'work' && !TOK.mono ? `rgb(${TOK.workRgb})`
+                           : hub.node.status === 'done' && !TOK.mono ? `rgb(${TOK.doneRgb})` : TOK.ink;
+            ctx.globalAlpha *= isSel || isHov ? 1 : hub.fresh;
             ctx.beginPath();
-            ctx.arc(sx, sy, (hub.node.status === 'work' ? 3.5 : 2.6) * Math.min(1.4, k), 0, Math.PI * 2);
-            ctx.fill();
+            if (hub.noStep) { // keep the "no next step" core hollow in the light theme too
+              ctx.strokeStyle = dotColor;
+              ctx.lineWidth = 1.3;
+              ctx.arc(sx, sy, 3.6 * Math.min(1.4, k), 0, Math.PI * 2);
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = dotColor;
+              ctx.arc(sx, sy, (hub.node.status === 'work' ? 3.5 : 2.6) * Math.min(1.4, k), 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         }
 
+        // Stalled: an active project nobody touched for a week gets a dashed amber ring
+        if (hub.stalled) {
+          const rad = Math.max(9, 9.5 * k * zs + 3);
+          ctx.globalAlpha = (isSel || isHov ? 0.95 : 0.8) * Math.max(0.6, da) * introLabelA;
+          ctx.strokeStyle = `rgb(${TOK.stallRgb})`;
+          ctx.lineWidth = 1.15;
+          ctx.setLineDash([2.4, 2.6]);
+          ctx.beginPath();
+          ctx.arc(sx, sy, isSel || isHov ? rad + 9 : rad, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        const isWork = hub.node.status === 'work';
+        // Finished notes stay quiet: their names appear on hover, selection or when zoomed in
+        if (hub.node.status === 'done' && !isSel && !isHov && zoom < 1.25) continue;
+
         const label = hub.node.name.length > 22 ? hub.node.name.slice(0, 21) + '…' : hub.node.name;
-        const fontSize = Math.round((isSel || isHov ? 12 : 11.2) + Math.min(1.2, Math.max(0, (k - 0.9) * 1.8)));
-        ctx.font = `${isSel || isHov || hub.node.status === 'work' ? 600 : 500} ${fontSize}px "Inter", system-ui, sans-serif`;
+        const fontSize = Math.round((isSel || isHov ? 12 : isWork ? 12 : 10.6) + Math.min(1.2, Math.max(0, (k - 0.9) * 1.8)));
+        // Under an active project: its next step (or that it has none). Others: status and age on hover.
+        let sub = '';
+        if (isWork) {
+          const nx = String(hub.node.next || '').trim();
+          sub = nx ? (nx.length > 34 ? nx.slice(0, 33) + '…' : nx) : t('graphNoStep');
+        } else if (isSel || isHov) {
+          sub = statusLabel(hub.node.status).toLowerCase() +
+            (hub.days !== null ? ` · ${t('graphDaysAgo').replace('{n}', Math.floor(hub.days))}` : '');
+        }
+        ctx.font = '400 9.5px "JetBrains Mono", monospace';
+        const subW = sub ? ctx.measureText(sub).width : 0;
+        ctx.font = `${isSel || isHov || isWork ? 600 : 500} ${fontSize}px "Inter", system-ui, sans-serif`;
         const tw = ctx.measureText(label).width;
-        const wantSub = zoom >= 0.72 && (k > 0.68 || isSel || isHov);
+        const wantSub = !!sub && (isSel || isHov || (zoom >= 0.6 && k > 0.6));
         const offsetBelow = Math.max(16, 12 * k * zs + 8);
         const clampX = x => Math.max(tw / 2 + 14, Math.min(W - tw / 2 - 14, x));
         const clampY = y => Math.max(58, Math.min(canvasH - 52, y));
 
-        const fullW = Math.max(tw + 16, wantSub ? 76 : 56);
+        const fullW = Math.max(tw + 16, wantSub ? subW + 12 : 56);
         const fullH = wantSub ? 32 : 19;
         const collidesBox = (x, cy, bw, bh) => placedLabels.some(b =>
           Math.abs(x - b.x) < (bw + b.w) * 0.50 && Math.abs(cy - b.y) < (bh + b.h) * 0.50
@@ -4139,8 +4242,9 @@ body[data-mode="split"] .demo-bar {
         }
         placedLabels.push({ x: lx, y: ly + (showSub ? 6 : 0), w: showSub ? fullW : tw + 14, h: showSub ? fullH : 19 });
 
-        const minFloor = focusMode ? 0.22 : 0.62;
-        const baseAlpha = (isSel || isHov ? 1 : Math.max(minFloor, Math.min(1, da * (0.64 + 0.36 * hub.br)) * dm)) * introLabelA;
+        const minFloor = focusMode ? 0.22 : (isWork ? 0.72 : 0.5);
+        const ageFade = isWork ? Math.max(0.75, hub.fresh) : Math.max(0.55, hub.fresh);
+        const baseAlpha = (isSel || isHov ? 1 : Math.max(minFloor, Math.min(1, da * (0.64 + 0.36 * hub.br)) * dm) * ageFade) * introLabelA;
 
         // Thin leader tick ONLY when a label had to move far from its star
         if (Math.hypot(lx - sx, ly - sy) > offsetBelow + 14) {
@@ -4170,10 +4274,10 @@ body[data-mode="split"] .demo-bar {
         ctx.fillText(label, lx, ly + 0.25);
 
         if (showSub) {
-          const sub = isSel || isHov ? statusLabel(hub.node.status).toLowerCase() : plUnit(hub.lineCount, 'line');
-          ctx.globalAlpha = baseAlpha * 0.65;
-          ctx.font = '400 9.5px "JetBrains Mono", monospace';
-          ctx.fillStyle = TOK.dark ? '#8E8E9B' : '#585862';
+          const missing = isWork && hub.noStep;
+          ctx.globalAlpha = baseAlpha * (missing ? 0.9 : 0.72);
+          ctx.font = `${missing ? 'italic ' : ''}400 9.5px "JetBrains Mono", monospace`;
+          ctx.fillStyle = missing ? `rgb(${TOK.stallRgb})` : (TOK.dark ? '#9A9AA7' : '#55555F');
           ctx.fillText(sub, lx, ly + 14);
         }
       }
