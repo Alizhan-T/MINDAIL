@@ -17,10 +17,222 @@ const CONFIG_FILE = () => path.join(app.getPath('userData'), 'mind-os-config.jso
 const INBOX_FILE = '_inbox.md';
 const IGNORED_DIRS = new Set(['.obsidian', '.git', '.trash', 'node_modules', '.DS_Store']);
 const MAX_VAULT_FILES = 1500;
+const RESCAN_MS = Number(process.env.MINDOS_RESCAN_MS) || 5000;
 
 let mainWindow = null;
 let currentVaultDir = null;
 let currentLang = 'en';
+
+// ---------------- External Change Tracking ----------------
+// relPath -> sha256 of the content mind-os last read from or wrote to disk.
+// If a file on disk no longer matches it, something else (an editor, git, sync) changed it.
+const knownHashes = new Map();
+// relPath -> "size:mtime" seen together with that hash, so re-checks can skip unchanged files without reading them
+const knownStats = new Map();
+let vaultWatcher = null;
+let rescanInterval = null;
+let watchTimer = null;
+const watchQueue = new Set();
+let watchFullRescan = false;
+
+const statSig = absPath => {
+  try {
+    const st = fs.statSync(absPath);
+    return st.isFile() ? `${st.size}:${st.mtimeMs}` : null;
+  } catch {
+    return null;
+  }
+};
+
+function rememberFile(rel, absPath, hash) {
+  knownHashes.set(rel, hash);
+  const sig = statSig(absPath);
+  if (sig) knownStats.set(rel, sig);
+  else knownStats.delete(rel);
+}
+
+function forgetFile(rel) {
+  knownHashes.delete(rel);
+  knownStats.delete(rel);
+}
+
+const hashText = s => crypto.createHash('sha256').update(String(s ?? ''), 'utf8').digest('hex');
+
+function readTextIfExists(absPath) {
+  try {
+    const st = fs.statSync(absPath);
+    if (!st.isFile()) return null;
+    return fs.readFileSync(absPath, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+// Write via a temp file + rename so other apps (and our watcher) never see half-written notes
+function writeFileAtomicSync(absPath, content) {
+  const tmp = path.join(path.dirname(absPath), `.${path.basename(absPath)}.mindos-tmp`);
+  try {
+    fs.writeFileSync(tmp, content, 'utf8');
+    fs.renameSync(tmp, absPath);
+  } catch {
+    try { fs.unlinkSync(tmp); } catch {}
+    fs.writeFileSync(absPath, content, 'utf8');
+  }
+}
+
+function conflictStamp() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())}`;
+}
+
+// Before overwriting absPath: if the file was changed outside mind-os since we last saw it,
+// keep that version as a separate "conflict" note so nothing is ever lost.
+function preserveExternalVersion(absPath, nextContent) {
+  if (!currentVaultDir) return null;
+  const onDisk = readTextIfExists(absPath);
+  if (onDisk === null) return null;
+  const rel = toPosixRel(currentVaultDir, absPath);
+  const known = knownHashes.get(rel);
+  const diskHash = hashText(onDisk);
+  if (diskHash === known || onDisk === nextContent) return null;
+
+  const base = path.basename(absPath, path.extname(absPath));
+  const word = currentLang === 'ru' ? 'конфликт' : 'conflict';
+  const folderRel = path.posix.dirname(rel) === '.' ? '' : path.posix.dirname(rel);
+  const copyAbs = pickUniqueFilePathSync(currentVaultDir, folderRel, `${base} (${word} ${conflictStamp()})`);
+  if (!isInsideVault(currentVaultDir, copyAbs)) return null;
+  const copyRel = toPosixRel(currentVaultDir, copyAbs);
+  knownHashes.set(copyRel, diskHash);
+  writeFileAtomicSync(copyAbs, onDisk);
+  rememberFile(copyRel, copyAbs, diskHash);
+  return parseMarkdownNote(onDisk, copyRel, makeNodeId(copyRel));
+}
+
+function writeNoteFileSync(absPath, content) {
+  const conflictCopy = preserveExternalVersion(absPath, content);
+  fs.mkdirSync(path.dirname(absPath), { recursive: true });
+  const rel = toPosixRel(currentVaultDir, absPath);
+  const h = hashText(content);
+  knownHashes.set(rel, h); // set before writing so the watcher never mistakes our write for an outside edit
+  writeFileAtomicSync(absPath, content);
+  rememberFile(rel, absPath, h);
+  return conflictCopy;
+}
+
+function isWatchablePath(rel) {
+  const parts = rel.split('/').filter(Boolean);
+  if (!parts.length || parts.length > 7) return false;
+  return !parts.some(p => p.startsWith('.') || IGNORED_DIRS.has(p));
+}
+
+function processWatchQueue() {
+  watchTimer = null;
+  const vaultDir = currentVaultDir;
+  if (!vaultDir || !mainWindow || mainWindow.isDestroyed()) {
+    watchQueue.clear();
+    watchFullRescan = false;
+    return;
+  }
+
+  const rels = new Set(watchQueue);
+  watchQueue.clear();
+
+  // A folder was renamed/moved/deleted, or the OS gave no file name: compare everything we know
+  if (watchFullRescan) {
+    watchFullRescan = false;
+    for (const rel of knownHashes.keys()) rels.add(rel);
+    (async () => {
+      try {
+        for (const f of await collectMarkdownFiles(vaultDir)) rels.add(f.rel);
+      } catch {}
+      if (currentVaultDir === vaultDir) emitExternalChanges(vaultDir, rels);
+    })();
+    return;
+  }
+  emitExternalChanges(vaultDir, rels);
+}
+
+function emitExternalChanges(vaultDir, rels) {
+  const changed = [];
+  const removed = [];
+  let inbox = null;
+  for (const rel of rels) {
+    if (!rel.toLowerCase().endsWith('.md')) continue;
+    const abs = fromPosixRel(vaultDir, rel);
+    const sig = statSig(abs);
+    if (sig === null) {
+      if (knownHashes.has(rel)) removed.push(rel);
+      continue;
+    }
+    if (knownHashes.has(rel) && knownStats.get(rel) === sig) continue; // untouched since we last saw it
+    const text = readTextIfExists(abs);
+    if (text === null) continue;
+    const h = hashText(text);
+    if (h === knownHashes.get(rel)) { // our own write, or an mtime-only touch
+      knownStats.set(rel, sig);
+      continue;
+    }
+    if (rel.toLowerCase() === INBOX_FILE.toLowerCase()) {
+      inbox = { rel, token: h, items: parseInboxMd(text) };
+    } else {
+      changed.push({ rel, token: h, note: parseMarkdownNote(text, rel, makeNodeId(rel)) });
+    }
+  }
+  if (changed.length || removed.length || inbox) {
+    mainWindow.webContents.send('vault:external-change', { changed, removed, inbox });
+  }
+}
+
+function scheduleFullRescan(delay = 60) {
+  if (!currentVaultDir) return;
+  watchFullRescan = true;
+  clearTimeout(watchTimer);
+  watchTimer = setTimeout(processWatchQueue, delay);
+}
+
+function stopWatcher() {
+  if (vaultWatcher) {
+    try { vaultWatcher.close(); } catch {}
+  }
+  vaultWatcher = null;
+  clearInterval(rescanInterval);
+  rescanInterval = null;
+  clearTimeout(watchTimer);
+  watchTimer = null;
+  watchQueue.clear();
+  watchFullRescan = false;
+}
+
+function startWatcher(vaultDir) {
+  stopWatcher();
+  try {
+    vaultWatcher = fs.watch(vaultDir, { recursive: true }, (_event, filename) => {
+      if (currentVaultDir !== vaultDir) return;
+      if (!filename) {
+        watchFullRescan = true;
+      } else {
+        const rel = String(filename).split(path.sep).join('/');
+        if (isWatchablePath(rel)) {
+          if (rel.toLowerCase().endsWith('.md')) watchQueue.add(rel);
+          else watchFullRescan = true; // probably a folder event
+        }
+      }
+      clearTimeout(watchTimer);
+      watchTimer = setTimeout(processWatchQueue, 300);
+    });
+    vaultWatcher.on('error', () => stopWatcher());
+  } catch {
+    vaultWatcher = null; // no recursive watch here: the periodic re-check below covers it
+  }
+  // Linux recursive fs.watch loses files that other apps replace via rename (VS Code, git do this),
+  // so there we also re-check the vault every few seconds. It only reads files whose size/mtime changed.
+  if (process.platform === 'linux' || !vaultWatcher) {
+    rescanInterval = setInterval(() => {
+      if (currentVaultDir === vaultDir && !watchTimer) scheduleFullRescan(0);
+    }, RESCAN_MS);
+  }
+}
 
 // ---------------- Config Persistence ----------------
 function loadConfig() {
@@ -109,9 +321,12 @@ async function readVault(vaultDir) {
   const totalFiles = files.length;
   const truncated = totalFiles > MAX_VAULT_FILES;
   const nodes = [];
+  knownHashes.clear();
+  knownStats.clear();
   for (const f of files.slice(0, MAX_VAULT_FILES)) {
     try {
       const raw = await fsp.readFile(f.abs, 'utf8');
+      rememberFile(f.rel, f.abs, hashText(raw));
       nodes.push(parseMarkdownNote(raw, f.rel, makeNodeId(f.rel)));
     } catch {}
   }
@@ -120,9 +335,13 @@ async function readVault(vaultDir) {
   const inboxPath = path.join(vaultDir, INBOX_FILE);
   if (fs.existsSync(inboxPath)) {
     try {
-      inbox = parseInboxMd(await fsp.readFile(inboxPath, 'utf8'));
+      const rawInbox = await fsp.readFile(inboxPath, 'utf8');
+      rememberFile(INBOX_FILE, inboxPath, hashText(rawInbox));
+      inbox = parseInboxMd(rawInbox);
     } catch {}
   }
+
+  if (vaultDir === currentVaultDir) startWatcher(vaultDir);
 
   return {
     vaultPath: vaultDir,
@@ -180,8 +399,24 @@ function registerIpc() {
   });
 
   ipcMain.handle('vault:close', async () => {
+    stopWatcher();
+    knownHashes.clear();
+    knownStats.clear();
     currentVaultDir = null;
     saveConfig({ vaultDir: null });
+    return true;
+  });
+
+  // The renderer accepted an external change (token = content hash) or a removal (token = null)
+  ipcMain.handle('vault:ack-external', async (_ev, payload) => {
+    const { rel, token } = payload || {};
+    if (!currentVaultDir || typeof rel !== 'string' || !rel) return false;
+    if (typeof token === 'string' && token) {
+      knownHashes.set(rel, token);
+      knownStats.delete(rel); // re-read once on the next check, then cached again
+    } else {
+      forgetFile(rel);
+    }
     return true;
   });
 
@@ -193,37 +428,54 @@ function registerIpc() {
         ? fromPosixRel(currentVaultDir, note.filePath)
         : pickUniqueFilePathSync(currentVaultDir, '', note.name || 'Untitled');
       if (!isInsideVault(currentVaultDir, absPath) || !absPath.toLowerCase().endsWith('.md')) throw new Error('bad path');
-      fs.mkdirSync(path.dirname(absPath), { recursive: true });
-      fs.writeFileSync(absPath, serializeMarkdownNote(note), 'utf8');
+      writeNoteFileSync(absPath, serializeMarkdownNote(note));
       ev.returnValue = true;
     } catch {
       ev.returnValue = false;
     }
   });
 
-  ipcMain.on('vault:rename-note-sync', (ev, payload) => {
-    try {
-      const { oldFilePath, newName, note } = payload || {};
-      if (!currentVaultDir || !newName) throw new Error('skip');
-      const oldAbs = oldFilePath ? fromPosixRel(currentVaultDir, oldFilePath) : null;
-      if (oldAbs && (!isInsideVault(currentVaultDir, oldAbs) || !oldAbs.toLowerCase().endsWith('.md'))) {
-        throw new Error('bad src');
-      }
-      const folderRel = oldFilePath ? path.posix.dirname(oldFilePath) : '';
-      const cleanFolder = folderRel === '.' ? '' : folderRel;
-      const targetAbs = pickUniqueFilePathSync(currentVaultDir, cleanFolder, newName, oldAbs);
-      if (!isInsideVault(currentVaultDir, targetAbs)) throw new Error('bad target');
-      fs.mkdirSync(path.dirname(targetAbs), { recursive: true });
-      if (oldAbs && fs.existsSync(oldAbs) && path.resolve(oldAbs) !== path.resolve(targetAbs)) {
+  function renameNoteImpl({ oldFilePath, newName, note } = {}) {
+    if (!currentVaultDir || !newName) throw new Error('No vault open');
+    const oldAbs = oldFilePath ? fromPosixRel(currentVaultDir, oldFilePath) : null;
+    if (oldAbs && (!isInsideVault(currentVaultDir, oldAbs) || !oldAbs.toLowerCase().endsWith('.md'))) {
+      throw new Error('Invalid source path');
+    }
+    const folderRel = oldFilePath ? path.posix.dirname(oldFilePath) : '';
+    const cleanFolder = folderRel === '.' ? '' : folderRel;
+    const targetAbs = pickUniqueFilePathSync(currentVaultDir, cleanFolder, newName, oldAbs);
+    if (!isInsideVault(currentVaultDir, targetAbs)) throw new Error('Invalid target path');
+
+    const content = note ? serializeMarkdownNote(note) : null;
+    let conflictCopy = null;
+    fs.mkdirSync(path.dirname(targetAbs), { recursive: true });
+    if (oldAbs && fs.existsSync(oldAbs)) {
+      if (content !== null) conflictCopy = preserveExternalVersion(oldAbs, content);
+      if (path.resolve(oldAbs) !== path.resolve(targetAbs)) {
+        const oldRel = toPosixRel(currentVaultDir, oldAbs);
+        const targetRel = toPosixRel(currentVaultDir, targetAbs);
+        if (knownHashes.has(oldRel)) knownHashes.set(targetRel, knownHashes.get(oldRel));
+        forgetFile(oldRel);
         fs.renameSync(oldAbs, targetAbs);
       }
-      if (note) {
-        fs.writeFileSync(targetAbs, serializeMarkdownNote(note), 'utf8');
-      }
-      ev.returnValue = {
-        filePath: toPosixRel(currentVaultDir, targetAbs),
-        name: path.basename(targetAbs, '.md')
-      };
+    }
+    if (content !== null) {
+      const targetRel = toPosixRel(currentVaultDir, targetAbs);
+      const h = hashText(content);
+      knownHashes.set(targetRel, h);
+      writeFileAtomicSync(targetAbs, content);
+      rememberFile(targetRel, targetAbs, h);
+    }
+    return {
+      filePath: toPosixRel(currentVaultDir, targetAbs),
+      name: path.basename(targetAbs, '.md'),
+      conflictCopy
+    };
+  }
+
+  ipcMain.on('vault:rename-note-sync', (ev, payload) => {
+    try {
+      ev.returnValue = renameNoteImpl(payload);
     } catch {
       ev.returnValue = null;
     }
@@ -240,37 +492,15 @@ function registerIpc() {
     } else {
       absPath = await pickUniqueFilePath(currentVaultDir, '', note.name || 'Untitled');
     }
-    await fsp.mkdir(path.dirname(absPath), { recursive: true });
-    await fsp.writeFile(absPath, serializeMarkdownNote(note), 'utf8');
+    const conflictCopy = writeNoteFileSync(absPath, serializeMarkdownNote(note));
     return {
       filePath: toPosixRel(currentVaultDir, absPath),
-      name: path.basename(absPath, '.md')
+      name: path.basename(absPath, '.md'),
+      conflictCopy
     };
   });
 
-  ipcMain.handle('vault:rename-note', async (_ev, { oldFilePath, newName, note }) => {
-    if (!currentVaultDir) throw new Error('No vault open');
-    const oldAbs = oldFilePath ? fromPosixRel(currentVaultDir, oldFilePath) : null;
-    if (oldAbs && (!isInsideVault(currentVaultDir, oldAbs) || !oldAbs.toLowerCase().endsWith('.md'))) {
-      throw new Error('Invalid source path');
-    }
-    const folderRel = oldFilePath ? path.posix.dirname(oldFilePath) : '';
-    const cleanFolder = folderRel === '.' ? '' : folderRel;
-    const targetAbs = await pickUniqueFilePath(currentVaultDir, cleanFolder, newName, oldAbs);
-    if (!isInsideVault(currentVaultDir, targetAbs)) throw new Error('Invalid target path');
-
-    await fsp.mkdir(path.dirname(targetAbs), { recursive: true });
-    if (oldAbs && fs.existsSync(oldAbs) && path.resolve(oldAbs) !== path.resolve(targetAbs)) {
-      await fsp.rename(oldAbs, targetAbs);
-    }
-    if (note) {
-      await fsp.writeFile(targetAbs, serializeMarkdownNote(note), 'utf8');
-    }
-    return {
-      filePath: toPosixRel(currentVaultDir, targetAbs),
-      name: path.basename(targetAbs, '.md')
-    };
-  });
+  ipcMain.handle('vault:rename-note', async (_ev, payload) => renameNoteImpl(payload));
 
   ipcMain.handle('vault:delete-note', async (_ev, relPath) => {
     if (!currentVaultDir || !relPath) return false;
@@ -278,6 +508,7 @@ function registerIpc() {
     if (!isInsideVault(currentVaultDir, absPath) || !absPath.toLowerCase().endsWith('.md')) {
       throw new Error('Invalid delete path');
     }
+    forgetFile(toPosixRel(currentVaultDir, absPath));
     if (!fs.existsSync(absPath)) return true;
     try {
       await shell.trashItem(absPath);
@@ -291,13 +522,12 @@ function registerIpc() {
     if (!currentVaultDir) return false;
     const inboxPath = path.join(currentVaultDir, INBOX_FILE);
     const heading = currentLang === 'ru' ? 'Входящие' : 'Inbox';
-    if (!inboxItems || inboxItems.length === 0) {
-      if (fs.existsSync(inboxPath)) {
-        await fsp.writeFile(inboxPath, serializeInboxMd([], heading), 'utf8');
-      }
-      return true;
-    }
-    await fsp.writeFile(inboxPath, serializeInboxMd(inboxItems, heading), 'utf8');
+    if ((!inboxItems || inboxItems.length === 0) && !fs.existsSync(inboxPath)) return true;
+    const content = serializeInboxMd(inboxItems || [], heading);
+    const h = hashText(content);
+    knownHashes.set(INBOX_FILE, h);
+    writeFileAtomicSync(inboxPath, content);
+    rememberFile(INBOX_FILE, inboxPath, h);
     return true;
   });
 
@@ -411,6 +641,8 @@ function createWindow() {
   const appIndexPath = path.join(__dirname, 'index.html');
   const appIndexUrl = pathToFileURL(appIndexPath).href;
   mainWindow.loadFile(appIndexPath);
+  // Coming back to the window after editing files elsewhere: re-check the vault right away
+  mainWindow.on('focus', () => scheduleFullRescan());
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
