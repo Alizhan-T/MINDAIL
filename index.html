@@ -3249,32 +3249,88 @@ body[data-mode="split"] .demo-bar {
 
   // Parsing Helpers
   const cur = () => S.nodes.find(n => n.id === S.sel) || null;
-  const byName = name => {
-    const clean = String(name || '').trim().toLowerCase();
-    if (!clean) return null;
-    if (clean.includes('/')) {
-      const cleanNoExt = clean.replace(/\.md$/i, '');
-      const byPath = S.nodes.find(n => n.filePath && n.filePath.replace(/\.md$/i, '').toLowerCase() === cleanNoExt);
-      if (byPath) return byPath;
+  // ---- Link index ----
+  // Links, backlinks and name lookups come from one index, rebuilt only when a note's text,
+  // name or path changes (or notes are added/removed). Before, every backlinks() call re-parsed
+  // every note, which froze the "All" list for minutes on large vaults.
+  const parsedLinks = new Map(); // node id -> { notes, names }
+  function linkNamesOf(node) {
+    const c = parsedLinks.get(node.id);
+    if (c && c.notes === node.notes) return c.names;
+    const names = rawLinkNames(node.notes);
+    parsedLinks.set(node.id, { notes: node.notes, names });
+    return names;
+  }
+
+  let linkIndexMemo = null;
+  function linkIndexIsCurrent(memo) {
+    if (!memo || memo.nodes !== S.nodes || memo.snap.length !== S.nodes.length) return false;
+    for (let i = 0; i < S.nodes.length; i++) {
+      const n = S.nodes[i], m = memo.snap[i];
+      if (m.node !== n || m.notes !== n.notes || m.name !== n.name || m.filePath !== n.filePath) return false;
     }
-    return S.nodes.find(n => n.name.trim().toLowerCase() === clean) || null;
-  };
+    return true;
+  }
+
+  function getLinkIndex() {
+    if (linkIndexIsCurrent(linkIndexMemo)) return linkIndexMemo;
+    const byNameKey = new Map(), byPathKey = new Map(), nameCount = new Map();
+    for (const n of S.nodes) {
+      const k = n.name.trim().toLowerCase();
+      if (!byNameKey.has(k)) byNameKey.set(k, n); // first match wins, as before
+      nameCount.set(k, (nameCount.get(k) || 0) + 1);
+      if (n.filePath) {
+        const pk = n.filePath.replace(/\.md$/i, '').toLowerCase();
+        if (!byPathKey.has(pk)) byPathKey.set(pk, n);
+      }
+    }
+    const resolve = name => {
+      const clean = String(name || '').trim().toLowerCase();
+      if (!clean) return null;
+      if (clean.includes('/')) {
+        const hit = byPathKey.get(clean.replace(/\.md$/i, ''));
+        if (hit) return hit;
+      }
+      return byNameKey.get(clean) || null;
+    };
+    const out = new Map(), inn = new Map(), missing = new Map();
+    for (const n of S.nodes) { out.set(n.id, []); inn.set(n.id, []); }
+    for (const n of S.nodes) {
+      const targets = out.get(n.id), miss = [], seen = new Set();
+      for (const name of linkNamesOf(n)) {
+        const tgt = resolve(name);
+        if (!tgt) { miss.push(name); continue; }
+        if (tgt.id === n.id || seen.has(tgt.id)) continue;
+        seen.add(tgt.id);
+        targets.push(tgt);
+        inn.get(tgt.id)?.push(n); // sources stay in vault order
+      }
+      missing.set(n.id, miss);
+    }
+    for (const m of [out, inn, missing]) for (const arr of m.values()) Object.freeze(arr); // shared: read-only
+    for (const id of parsedLinks.keys()) if (!out.has(id)) parsedLinks.delete(id);
+    linkIndexMemo = {
+      nodes: S.nodes,
+      snap: S.nodes.map(n => ({ node: n, notes: n.notes, name: n.name, filePath: n.filePath })),
+      resolve, out, inn, missing, nameCount
+    };
+    return linkIndexMemo;
+  }
+
+  const byName = name => getLinkIndex().resolve(name);
   const folderOf = node => {
     if (!node?.filePath || !node.filePath.includes('/')) return '';
     return node.filePath.slice(0, node.filePath.lastIndexOf('/'));
   };
-  const isDuplicateName = node => {
-    const key = node.name.trim().toLowerCase();
-    return S.nodes.filter(o => o.name.trim().toLowerCase() === key).length > 1;
-  };
+  const isDuplicateName = node => (getLinkIndex().nameCount.get(node.name.trim().toLowerCase()) || 0) > 1;
   const noteLines = node => (node.notes || '')
     .split('\n')
     .map(l => l.replace(/^\s*(?:[-*•#]+|\d+[.)])\s*(?:\[[ xX]\]\s*)?/, '').trim())
     .filter(l => l && l !== '---' && !l.startsWith('```'));
 
-  function resolvedLinks(node) { return rawLinkNames(node.notes).map(byName).filter(t => t && t.id !== node.id); }
-  function unresolvedLinkNames(node) { return rawLinkNames(node.notes).filter(name => !byName(name)); }
-  function backlinks(node) { return S.nodes.filter(o => o.id !== node.id && resolvedLinks(o).some(t => t.id === node.id)); }
+  function resolvedLinks(node) { return getLinkIndex().out.get(node.id) || []; }
+  function unresolvedLinkNames(node) { return getLinkIndex().missing.get(node.id) || []; }
+  function backlinks(node) { return getLinkIndex().inn.get(node.id) || []; }
 
   function noteStats(node) {
     const text = String(node?.notes || '');
