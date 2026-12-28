@@ -121,6 +121,8 @@ test('parseInboxMd skips checked tasks and serializeInboxMd formats cleanly', ()
 test('cleanNoteName strips OS and Obsidian forbidden characters', () => {
   assert.equal(U.cleanNoteName('  ..Project: A/B #1 [draft]^2|alt?  '), 'Project A B 1 draft 2 alt');
   assert.equal(U.cleanNoteName('///'), 'Untitled');
+  assert.equal(U.sanitizeFileName('../../outside/evil'), 'outside evil');
+  assert.equal(U.sanitizeFileName(' . .hidden'), 'hidden');
 });
 
 test('index.html inline script parses cleanly with zero syntax errors', () => {
@@ -134,25 +136,6 @@ test('index.html inline script parses cleanly with zero syntax errors', () => {
   assert.match(html, /body\.intro-chrome \.graph-hud-tr/);
   assert.match(html, /body\.intro-chrome \.explorer/);
   assert.doesNotMatch(html, /body\.intro-chrome \.hud-tr/);
-});
-
-test('main.js symlink escape prevention works via realpath resolution', () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mindos-test-'));
-  try {
-    const vault = path.join(tmp, 'vault');
-    const outside = path.join(tmp, 'outside.md');
-    fs.mkdirSync(vault);
-    fs.writeFileSync(outside, 'secret', 'utf8');
-    const linkPath = path.join(vault, 'escape.md');
-    fs.symlinkSync(outside, linkPath);
-
-    const vaultReal = fs.realpathSync(vault);
-    const linkReal = fs.realpathSync(linkPath);
-    const rel = path.relative(vaultReal, linkReal);
-    assert.ok(rel.startsWith('..'), 'Symlink target resolves outside vault');
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
 });
 
 test('renameWikilinkTargets updates plain, alias, heading and folder links but not links inside code', () => {

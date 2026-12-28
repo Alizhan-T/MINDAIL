@@ -283,7 +283,8 @@ function isInsideVault(vaultDir, targetPath) {
   }
   const full = resolveRealOrNearest(targetPath);
   const rel = path.relative(root, full);
-  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+  // "..foo.md" is a normal file name; only ".." itself or "../…" leaves the vault
+  return rel !== '' && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
 }
 
 function makeNodeId(relPath) {
