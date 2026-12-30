@@ -1,5 +1,5 @@
 // mind-os — service worker: stale-while-revalidate offline cache
-const CACHE = 'mind-os-v19';
+const CACHE = 'mind-os-v20';
 const ASSETS = [
   './',
   './index.html',

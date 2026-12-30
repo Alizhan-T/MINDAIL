@@ -149,7 +149,7 @@ function exportSingleMd(node) {
 
 document.getElementById('expJson').onclick = () => {
   closeCust();
-  downloadFile('mind-os-backup.json', JSON.stringify({ nodes: S.nodes, inbox: S.inbox }, null, 2), 'application/json');
+  downloadFile('mindail-backup.json', JSON.stringify({ nodes: S.nodes, inbox: S.inbox }, null, 2), 'application/json');
   showToast(t('toastExportJson'));
 };
 document.getElementById('impJson').onclick = () => { closeCust(); document.getElementById('impFile').click(); };
@@ -184,7 +184,7 @@ document.getElementById('impFile').addEventListener('change', e => {
 
 document.getElementById('expMdAll').onclick = () => {
   closeCust();
-  const lines = ['# mind-os\n'];
+  const lines = ['# MINDAIL\n'];
   for (const n of S.nodes) {
     lines.push(`## ${n.name} (${statusLabel(n.status)})`);
     if (n.next) lines.push(`- **${t('summaryNextStep')}:** ${n.next}`);
@@ -192,7 +192,7 @@ document.getElementById('expMdAll').onclick = () => {
     lines.push('');
   }
   if (S.inbox.length) lines.push(`## ${t('summaryInbox')}`, ...S.inbox.map(i => `- [ ] ${i.t}`), '');
-  downloadFile('mind-os.md', lines.join('\n'), 'text/markdown;charset=utf-8');
+  downloadFile('MINDAIL.md', lines.join('\n'), 'text/markdown;charset=utf-8');
   showToast(t('toastExportMd'));
 };
 

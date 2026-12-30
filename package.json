@@ -24,7 +24,7 @@
   },
   "build": {
     "appId": "dev.alizhan.mindos",
-    "productName": "mind-os",
+    "productName": "MINDAIL",
     "copyright": "Copyright © 2026 Alizhan Toleukhan",
     "directories": {
       "buildResources": "build",
@@ -59,7 +59,7 @@
       ]
     },
     "dmg": {
-      "title": "mind-os",
+      "title": "MINDAIL",
       "backgroundColor": "#050506"
     },
     "win": {
@@ -72,7 +72,7 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "mind-os",
+      "shortcutName": "MINDAIL",
       "createDesktopShortcut": true
     },
     "linux": {

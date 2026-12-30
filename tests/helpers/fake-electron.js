@@ -32,6 +32,7 @@ function loadMainWithFakeElectron({ messageBoxResponse = 1 } = {}) {
   const fake = {
     app: {
       getPath: () => path.join(tmp, 'userData'),
+      setPath() {},
       requestSingleInstanceLock: () => true,
       on() {},
       whenReady: () => ({ then: cb => { readyCb = cb; } }),

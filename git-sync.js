@@ -98,7 +98,7 @@ async function stageNotes(dir) {
  * as "<name> (<conflictWord> <date>).md", so nothing is lost; then the merge is committed and pushed.
  * Returns { ok, skipped?, error?, reason?, committed, pulled, pushed, conflicts: [relPaths of copies] }.
  */
-async function syncVault(dir, { commitMessage = 'mind-os: update notes', conflictWord = 'conflict', author = null } = {}) {
+async function syncVault(dir, { commitMessage = 'MINDAIL: update notes', conflictWord = 'conflict', author = null } = {}) {
   const result = { ok: true, committed: false, pulled: false, pushed: false, conflicts: [] };
   if (!isGitRepo(dir)) return { ...result, ok: false, skipped: 'not-repo' };
 
@@ -115,7 +115,7 @@ async function syncVault(dir, { commitMessage = 'mind-os: update notes', conflic
 
   // Commit what changed locally. Use the repo's own identity; fall back to a neutral one if none is set.
   const who = await git(dir, ['config', 'user.name']);
-  const idArgs = who.stdout.trim() ? [] : ['-c', `user.name=${author?.name || 'mind-os'}`, '-c', `user.email=${author?.email || 'mind-os@localhost'}`];
+  const idArgs = who.stdout.trim() ? [] : ['-c', `user.name=${author?.name || 'MINDAIL'}`, '-c', `user.email=${author?.email || 'mind-os@localhost'}`];
   const staged = await stageNotes(dir);
   if (!staged.ok) return { ...result, ok: false, error: 'add', reason: explain(staged.stderr), detail: staged.stderr.trim().slice(0, 300) };
   if (staged.changed) {

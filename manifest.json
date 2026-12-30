@@ -1,6 +1,6 @@
 {
-  "name": "mind-os",
-  "short_name": "mind-os",
+  "name": "MINDAIL",
+  "short_name": "MINDAIL",
   "description": "Minimalist local-first Markdown notes and projects on a 3D/2D orbital graph.",
   "lang": "en",
   "start_url": "./",

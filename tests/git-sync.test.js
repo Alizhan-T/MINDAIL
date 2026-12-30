@@ -62,14 +62,14 @@ test('edits made in mind-os are committed and pushed', { skip: !hasGit }, async 
   try {
     fs.writeFileSync(path.join(s.vault, 'Plan.md'), '---\nstatus: work\n---\n\nv2 from the Mac\n');
     fs.writeFileSync(path.join(s.vault, 'New.md'), 'hello\n');
-    const r = await syncVault(s.vault, { commitMessage: 'mind-os: update notes' });
+    const r = await syncVault(s.vault, { commitMessage: 'MINDAIL: update notes' });
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.equal(r.committed, true);
     assert.equal(r.pushed, true);
     run(s.other, 'pull', '-q', '--no-rebase', 'origin', 'main');
     assert.match(fs.readFileSync(path.join(s.other, 'Plan.md'), 'utf8'), /v2 from the Mac/);
     assert.ok(fs.existsSync(path.join(s.other, 'New.md')));
-    assert.equal(run(s.vault, 'log', '-1', '--format=%s'), 'mind-os: update notes');
+    assert.equal(run(s.vault, 'log', '-1', '--format=%s'), 'MINDAIL: update notes');
     // nothing to do the second time
     const again = await syncVault(s.vault);
     assert.deepEqual([again.committed, again.pulled, again.pushed], [false, false, false]);
@@ -121,7 +121,7 @@ test('an empty remote gets the first push; a folder without a remote is left alo
     const r = await syncVault(s.vault);
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.equal(r.pushed, true);
-    assert.match(run(s.root, `--git-dir=${s.remote}`, 'log', '--format=%s', 'main'), /mind-os: update notes/);
+    assert.match(run(s.root, `--git-dir=${s.remote}`, 'log', '--format=%s', 'main'), /MINDAIL: update notes/);
 
     const solo = path.join(s.root, 'solo');
     fs.mkdirSync(solo);
