@@ -57,7 +57,7 @@ next: "Send the draft for review"
 - **Inbox:** jot down a quick thought and turn it into a note later. Stored in `_inbox.md`.
 - **Search and command palette (`⌘K`):** jump to any note or create one.
 - **Safe with other apps:** changes made to your files elsewhere (another editor, `git pull`, sync) show up on their own. If a note was changed in two places at once, nothing is overwritten: the other version is kept next to it as `Note (conflict YYYY-MM-DD HH-MM).md`. In the desktop app, deleted notes go to the Trash.
-- **Sync through GitHub (optional, desktop):** if your notes folder is a Git repository (for example a private GitHub repo), MINDAIL asks once and then keeps it in sync: your edits are committed and pushed a few seconds after you make them, and new notes from other devices (or from Claude) are pulled every minute and when you switch back to the window. Only notes (`.md`) and files already in the repository are sent; other new files in the folder (a stray `.env`, a download) are never added on their own. If a note changed in both places, nothing is overwritten: the other version is kept next to it, byte for byte. Turn it on or off in **File → Sync with GitHub** (available when the folder has a remote); **File → Sync Now** (`⌘⇧S`) syncs at once. It uses your own Git login, the same as `git push` in Terminal.
+- **Sync through GitHub (optional, desktop):** if your notes folder is a Git repository (for example a private GitHub repo), MINDAIL asks once and then keeps it in sync: your edits are committed and pushed a few seconds after you make them, and new notes from other devices are pulled every minute and when you switch back to the window. Only notes (`.md`) and files already in the repository are sent; other new files in the folder (a stray `.env`, a download) are never added on their own. If a note changed in both places, nothing is overwritten: the other version is kept next to it, byte for byte. Turn it on or off in **File → Sync with GitHub** (available when the folder has a remote); **File → Sync Now** (`⌘⇧S`) syncs at once. It uses your own Git login, the same as `git push` in Terminal.
 - **Dark and light themes,** with a black-and-white mode if you prefer no colour at all.
 - **Light on the battery:** the map stops using the CPU when it's paused, hidden or in Editor view.
 - **Demo vault** on first launch, so you can look around before opening your own folder.
@@ -103,7 +103,9 @@ npm install
 npm test       # unit tests, no extra dependencies
 npm start      # run the desktop app
 npm run dist   # build an installer for your OS
+npm run pack:mac   # macOS: just the app, in dist/mac-arm64 (or dist/mac on Intel)
 ```
+The macOS scripts don't look for signing certificates in your Keychain (no password prompt); the app gets a local ad-hoc signature, which is enough to run it on your own Mac.
 Pushing a tag like `v1.3.0` builds installers for macOS, Windows and Linux on GitHub Actions and publishes them to Releases.
 
 ### Shortcuts
@@ -189,7 +191,7 @@ next: "Отправить черновик на проверку"
 - **Входящие:** быстро записать мысль и позже превратить её в заметку. Хранятся в `_inbox.md`.
 - **Поиск и палитра команд (`⌘K`):** перейти к любой заметке или создать новую.
 - **Безопасно с другими программами:** изменения в файлах, сделанные где-то ещё (другой редактор, `git pull`, синхронизация), подхватываются сами. Если заметку изменили в двух местах одновременно, ничего не перезаписывается: вторая версия сохраняется рядом как `Заметка (конфликт ГГГГ-ММ-ДД ЧЧ-ММ).md`. В десктоп-приложении удалённые заметки попадают в Корзину.
-- **Синхронизация через GitHub (по желанию, в десктоп-версии):** если папка с заметками — Git-репозиторий (например, приватный на GitHub), MINDAIL один раз спросит и дальше будет держать её в синхроне: твои правки через несколько секунд коммитятся и отправляются, а новые заметки с других устройств (или от Claude) забираются раз в минуту и при возврате в окно. Отправляются только заметки (`.md`) и файлы, которые уже есть в репозитории; другие новые файлы в папке (случайный `.env`, загрузка) сами не уходят. Если заметку изменили в двух местах, ничего не перезаписывается: вторая версия сохраняется рядом байт в байт. Включить и выключить — **Файл → Синхронизация с GitHub** (доступно, если у папки есть удалённый репозиторий), синхронизировать сразу — **Файл → Синхронизировать сейчас** (`⌘⇧S`). Используется твой обычный вход в Git, как у `git push` в Терминале.
+- **Синхронизация через GitHub (по желанию, в десктоп-версии):** если папка с заметками — Git-репозиторий (например, приватный на GitHub), MINDAIL один раз спросит и дальше будет держать её в синхроне: твои правки через несколько секунд коммитятся и отправляются, а новые заметки с других устройств забираются раз в минуту и при возврате в окно. Отправляются только заметки (`.md`) и файлы, которые уже есть в репозитории; другие новые файлы в папке (случайный `.env`, загрузка) сами не уходят. Если заметку изменили в двух местах, ничего не перезаписывается: вторая версия сохраняется рядом байт в байт. Включить и выключить — **Файл → Синхронизация с GitHub** (доступно, если у папки есть удалённый репозиторий), синхронизировать сразу — **Файл → Синхронизировать сейчас** (`⌘⇧S`). Используется твой обычный вход в Git, как у `git push` в Терминале.
 - **Тёмная и светлая темы,** а также чёрно-белый режим, если цвет не нужен совсем.
 - **Бережёт батарею:** карта не нагружает процессор, когда она на паузе, свёрнута или открыт режим Редактора.
 - **Демо-хранилище** при первом запуске, чтобы осмотреться до того, как открыть свою папку.
@@ -233,7 +235,9 @@ npm install
 npm test       # юнит-тесты без дополнительных зависимостей
 npm start      # запустить десктоп-приложение
 npm run dist   # собрать установщик под свою систему
+npm run pack:mac   # macOS: только приложение, в dist/mac-arm64 (или dist/mac на Intel)
 ```
+Скрипты для macOS не ищут сертификаты в Связке ключей (без запроса пароля): приложение получает локальную ad-hoc подпись, и этого достаточно, чтобы запускать его на своём Mac.
 Тег вида `v1.3.0` запускает сборку установщиков для macOS, Windows и Linux в GitHub Actions и публикует их в Releases.
 
 ### Горячие клавиши
