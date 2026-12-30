@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="icon-192.png" width="76" height="76" alt="mind-os icon" />
-  <h1>mind-os</h1>
+  <img src="icon-192.png" width="76" height="76" alt="MINDAIL icon" />
+  <h1>MINDAIL</h1>
   <p>Notes and projects in plain <code>.md</code> files. Every project has a status and a next step, and you see all of them on one map.</p>
   <p>
     <a href="#english">English</a> ·
@@ -11,7 +11,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/split-dark.png" alt="mind-os: map of projects on the left, the open note with its status and next step on the right" width="100%" />
+  <img src="docs/screenshots/split-dark.png" alt="MINDAIL: map of projects on the left, the open note with its status and next step on the right" width="100%" />
 </p>
 
 ---
@@ -19,7 +19,7 @@
 <a id="english"></a>
 ## English
 
-mind-os is a free, open-source app for people who juggle several projects and keep notes about them. Each note can be a project with a **status** (Active, Idea, Paused, Done) and a **next step**. The map shows all your notes at once and answers three questions at a glance: what is active (the inner orbit), what is stuck (an amber ring), and where a next step is missing.
+MINDAIL is a free, open-source app for people who juggle several projects and keep notes about them. Each note can be a project with a **status** (Active, Idea, Paused, Done) and a **next step**. The map shows all your notes at once and answers three questions at a glance: what is active (the inner orbit), what is stuck (an amber ring), and where a next step is missing.
 
 Your notes stay ordinary Markdown files in a folder on your computer. No account, no cloud, no lock-in.
 
@@ -57,7 +57,7 @@ next: "Send the draft for review"
 - **Inbox:** jot down a quick thought and turn it into a note later. Stored in `_inbox.md`.
 - **Search and command palette (`⌘K`):** jump to any note or create one.
 - **Safe with other apps:** changes made to your files elsewhere (another editor, `git pull`, sync) show up on their own. If a note was changed in two places at once, nothing is overwritten: the other version is kept next to it as `Note (conflict YYYY-MM-DD HH-MM).md`. In the desktop app, deleted notes go to the Trash.
-- **Sync through GitHub (optional, desktop):** if your notes folder is a Git repository (for example a private GitHub repo), mind-os asks once and then keeps it in sync: your edits are committed and pushed a few seconds after you make them, and new notes from other devices are pulled every minute and when you switch back to the window. Only notes (`.md`) and files already in the repository are sent; other new files in the folder (a stray `.env`, a download) are never added on their own. If a note changed in both places, nothing is overwritten: the other version is kept next to it, byte for byte. Turn it on or off in **File → Sync with GitHub** (available when the folder has a remote); **File → Sync Now** (`⌘⇧S`) syncs at once. It uses your own Git login, the same as `git push` in Terminal.
+- **Sync through GitHub (optional, desktop):** if your notes folder is a Git repository (for example a private GitHub repo), MINDAIL asks once and then keeps it in sync: your edits are committed and pushed a few seconds after you make them, and new notes from other devices are pulled every minute and when you switch back to the window. Only notes (`.md`) and files already in the repository are sent; other new files in the folder (a stray `.env`, a download) are never added on their own. If a note changed in both places, nothing is overwritten: the other version is kept next to it, byte for byte. Turn it on or off in **File → Sync with GitHub** (available when the folder has a remote); **File → Sync Now** (`⌘⇧S`) syncs at once. It uses your own Git login, the same as `git push` in Terminal.
 - **Dark and light themes,** with a black-and-white mode if you prefer no colour at all.
 - **Light on the battery:** the map stops using the CPU when it's paused, hidden or in Editor view.
 - **Demo vault** on first launch, so you can look around before opening your own folder.
@@ -78,17 +78,17 @@ next: "Send the draft for review"
 
 #### macOS
 1. Download the `.dmg` from **[Releases](https://github.com/Alizhan-T/mind-os/releases)**: `arm64` for Apple Silicon (M1–M4), `x64` for Intel.
-2. Open it and drag **mind-os** into **Applications**.
-3. The app isn't signed yet, so macOS may block the first launch. Right-click **mind-os** in Applications → **Open**, or allow it in **System Settings → Privacy & Security**. If macOS says the app **"is damaged"**, run in Terminal:
+2. Open it and drag **MINDAIL** into **Applications**.
+3. The app isn't signed yet, so macOS may block the first launch. Right-click **MINDAIL** in Applications → **Open**, or allow it in **System Settings → Privacy & Security**. If macOS says the app **"is damaged"**, run in Terminal:
    ```bash
-   xattr -cr /Applications/mind-os.app
+   xattr -cr /Applications/MINDAIL.app
    ```
 4. Click **.md Folder** (`⌘O`) and pick or create a folder for your notes.
 
 #### Windows
-1. Download `mind-os Setup x.x.x.exe` (installer) or the portable `.exe` from **[Releases](https://github.com/Alizhan-T/mind-os/releases)**.
+1. Download `MINDAIL Setup x.x.x.exe` (installer) or the portable `.exe` from **[Releases](https://github.com/Alizhan-T/mind-os/releases)**.
 2. If SmartScreen warns about an unsigned app, click **More info → Run anyway**.
-3. Start **mind-os** and click **.md Folder** (`Ctrl+O`) to pick a folder.
+3. Start **MINDAIL** and click **.md Folder** (`Ctrl+O`) to pick a folder.
 
 #### In the browser (no install)
 - Open **https://alizhan-t.github.io/mind-os/**.
@@ -153,7 +153,7 @@ A new script goes into `index.html`, `sw.js` (offline cache) and stays under `js
 <a id="русский"></a>
 ## Русский
 
-mind-os — бесплатное open-source приложение для тех, кто ведёт несколько проектов и пишет по ним заметки. Любая заметка может быть проектом со **статусом** (В работе, Идея, Пауза, Готово) и **следующим шагом**. Карта показывает все заметки сразу и с первого взгляда отвечает на три вопроса: что в работе (внутренняя орбита), что застряло (янтарное кольцо) и где не хватает следующего шага.
+MINDAIL — бесплатное open-source приложение для тех, кто ведёт несколько проектов и пишет по ним заметки. Любая заметка может быть проектом со **статусом** (В работе, Идея, Пауза, Готово) и **следующим шагом**. Карта показывает все заметки сразу и с первого взгляда отвечает на три вопроса: что в работе (внутренняя орбита), что застряло (янтарное кольцо) и где не хватает следующего шага.
 
 Заметки остаются обычными Markdown-файлами в папке на твоём компьютере. Без аккаунта, без облака и без привязки к приложению.
 
@@ -191,7 +191,7 @@ next: "Отправить черновик на проверку"
 - **Входящие:** быстро записать мысль и позже превратить её в заметку. Хранятся в `_inbox.md`.
 - **Поиск и палитра команд (`⌘K`):** перейти к любой заметке или создать новую.
 - **Безопасно с другими программами:** изменения в файлах, сделанные где-то ещё (другой редактор, `git pull`, синхронизация), подхватываются сами. Если заметку изменили в двух местах одновременно, ничего не перезаписывается: вторая версия сохраняется рядом как `Заметка (конфликт ГГГГ-ММ-ДД ЧЧ-ММ).md`. В десктоп-приложении удалённые заметки попадают в Корзину.
-- **Синхронизация через GitHub (по желанию, в десктоп-версии):** если папка с заметками — Git-репозиторий (например, приватный на GitHub), mind-os один раз спросит и дальше будет держать её в синхроне: твои правки через несколько секунд коммитятся и отправляются, а новые заметки с других устройств забираются раз в минуту и при возврате в окно. Отправляются только заметки (`.md`) и файлы, которые уже есть в репозитории; другие новые файлы в папке (случайный `.env`, загрузка) сами не уходят. Если заметку изменили в двух местах, ничего не перезаписывается: вторая версия сохраняется рядом байт в байт. Включить и выключить — **Файл → Синхронизация с GitHub** (доступно, если у папки есть удалённый репозиторий), синхронизировать сразу — **Файл → Синхронизировать сейчас** (`⌘⇧S`). Используется твой обычный вход в Git, как у `git push` в Терминале.
+- **Синхронизация через GitHub (по желанию, в десктоп-версии):** если папка с заметками — Git-репозиторий (например, приватный на GitHub), MINDAIL один раз спросит и дальше будет держать её в синхроне: твои правки через несколько секунд коммитятся и отправляются, а новые заметки с других устройств забираются раз в минуту и при возврате в окно. Отправляются только заметки (`.md`) и файлы, которые уже есть в репозитории; другие новые файлы в папке (случайный `.env`, загрузка) сами не уходят. Если заметку изменили в двух местах, ничего не перезаписывается: вторая версия сохраняется рядом байт в байт. Включить и выключить — **Файл → Синхронизация с GitHub** (доступно, если у папки есть удалённый репозиторий), синхронизировать сразу — **Файл → Синхронизировать сейчас** (`⌘⇧S`). Используется твой обычный вход в Git, как у `git push` в Терминале.
 - **Тёмная и светлая темы,** а также чёрно-белый режим, если цвет не нужен совсем.
 - **Бережёт батарею:** карта не нагружает процессор, когда она на паузе, свёрнута или открыт режим Редактора.
 - **Демо-хранилище** при первом запуске, чтобы осмотреться до того, как открыть свою папку.
@@ -210,17 +210,17 @@ next: "Отправить черновик на проверку"
 
 #### macOS
 1. Скачай `.dmg` из **[Releases](https://github.com/Alizhan-T/mind-os/releases)**: `arm64` для Apple Silicon (M1–M4), `x64` для Intel.
-2. Открой его и перетащи **mind-os** в **Программы**.
-3. Приложение пока не подписано, поэтому macOS может не дать открыть его с первого раза. Нажми правой кнопкой по **mind-os** в Программах → **Открыть** или разреши запуск в **Системные настройки → Конфиденциальность и безопасность**. Если macOS пишет, что приложение **«повреждено»**, выполни в Терминале:
+2. Открой его и перетащи **MINDAIL** в **Программы**.
+3. Приложение пока не подписано, поэтому macOS может не дать открыть его с первого раза. Нажми правой кнопкой по **MINDAIL** в Программах → **Открыть** или разреши запуск в **Системные настройки → Конфиденциальность и безопасность**. Если macOS пишет, что приложение **«повреждено»**, выполни в Терминале:
    ```bash
-   xattr -cr /Applications/mind-os.app
+   xattr -cr /Applications/MINDAIL.app
    ```
 4. Нажми **«Папка .md»** (`⌘O`) и выбери или создай папку для заметок.
 
 #### Windows
-1. Скачай `mind-os Setup x.x.x.exe` (установщик) или portable-версию `.exe` из **[Releases](https://github.com/Alizhan-T/mind-os/releases)**.
+1. Скачай `MINDAIL Setup x.x.x.exe` (установщик) или portable-версию `.exe` из **[Releases](https://github.com/Alizhan-T/mind-os/releases)**.
 2. Если SmartScreen предупреждает о неподписанном приложении, нажми **Подробнее → Выполнить в любом случае**.
-3. Запусти **mind-os** и нажми **«Папка .md»** (`Ctrl+O`), чтобы выбрать папку.
+3. Запусти **MINDAIL** и нажми **«Папка .md»** (`Ctrl+O`), чтобы выбрать папку.
 
 #### В браузере (без установки)
 - Открой **https://alizhan-t.github.io/mind-os/**.

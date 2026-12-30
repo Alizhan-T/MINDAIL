@@ -14,6 +14,10 @@ const {
 } = require('./vault-utils.js');
 const { syncVault, isGitRepo, hasRemote } = require('./git-sync.js');
 
+// The app is shown as MINDAIL, but its data stays in the folder it used as mind-os
+// (settings, notes kept in browser storage), so renaming loses nothing.
+app.setPath('userData', path.join(app.getPath('appData'), 'mind-os'));
+
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'mind-os-config.json');
 const INBOX_FILE = '_inbox.md';
 const IGNORED_DIRS = new Set(['.obsidian', '.git', '.trash', 'node_modules', '.DS_Store']);
@@ -300,7 +304,7 @@ async function runGitSync({ manual = false } = {}) {
     let res;
     try {
       res = await syncVault(dir, {
-        commitMessage: 'mind-os: update notes',
+        commitMessage: 'MINDAIL: update notes',
         conflictWord: currentLang === 'ru' ? 'конфликт' : 'conflict'
       });
     } catch {
@@ -369,8 +373,8 @@ async function offerGitSync(dir) {
         cancelId: 1,
         message: ru ? 'Эта папка — Git-репозиторий. Синхронизировать её с GitHub автоматически?' : 'This folder is a Git repository. Keep it in sync with GitHub automatically?',
         detail: ru
-          ? 'mind-os будет раз в минуту забирать новые заметки и отправлять твои правки (git commit и push). Отправляются только заметки (.md) и файлы, которые уже есть в репозитории; другие новые файлы в папке сами не уходят. Если заметку изменили в двух местах, ничего не перезапишется: вторая версия сохранится рядом. Выключить можно в меню Файл.'
-          : 'mind-os will fetch new notes every minute and send your edits (git commit and push). Only notes (.md) and files already in the repository are sent; other new files in the folder are never added on their own. If a note changed in two places, nothing is overwritten: the other version is kept next to it. You can turn this off in the File menu.'
+          ? 'MINDAIL будет раз в минуту забирать новые заметки и отправлять твои правки (git commit и push). Отправляются только заметки (.md) и файлы, которые уже есть в репозитории; другие новые файлы в папке сами не уходят. Если заметку изменили в двух местах, ничего не перезапишется: вторая версия сохранится рядом. Выключить можно в меню Файл.'
+          : 'MINDAIL will fetch new notes every minute and send your edits (git commit and push). Only notes (.md) and files already in the repository are sent; other new files in the folder are never added on their own. If a note changed in two places, nothing is overwritten: the other version is kept next to it. You can turn this off in the File menu.'
       });
       if (currentVaultDir !== dir) return;
       setGitSync(dir, response === 0);
@@ -524,7 +528,7 @@ function registerIpc() {
   ipcMain.handle('vault:pick', async () => {
     const ru = currentLang === 'ru';
     const res = await dialog.showOpenDialog(mainWindow, {
-      title: ru ? 'Выбери папку хранилища mind-os (.md)' : 'Choose mind-os Markdown vault folder',
+      title: ru ? 'Выбери папку хранилища MINDAIL (.md)' : 'Choose MINDAIL Markdown vault folder',
       buttonLabel: ru ? 'Открыть хранилище' : 'Open Vault',
       properties: ['openDirectory', 'createDirectory']
     });
@@ -713,15 +717,15 @@ function buildMenu() {
   const L = (en, r) => (ru ? r : en);
   const template = [
     ...(isMac ? [{
-      label: 'mind-os',
+      label: 'MINDAIL',
       submenu: [
-        { role: 'about', label: L('About mind-os', 'О mind-os') },
+        { role: 'about', label: L('About MINDAIL', 'О MINDAIL') },
         { type: 'separator' },
-        { role: 'hide', label: L('Hide mind-os', 'Скрыть mind-os') },
+        { role: 'hide', label: L('Hide MINDAIL', 'Скрыть MINDAIL') },
         { role: 'hideOthers', label: L('Hide Others', 'Скрыть остальные') },
         { role: 'unhide', label: L('Show All', 'Показать все') },
         { type: 'separator' },
-        { role: 'quit', label: L('Quit mind-os', 'Выйти из mind-os') }
+        { role: 'quit', label: L('Quit MINDAIL', 'Выйти из MINDAIL') }
       ]
     }] : []),
     {
@@ -792,7 +796,7 @@ function createWindow() {
     height: 860,
     minWidth: 520,
     minHeight: 540,
-    title: 'mind-os',
+    title: 'MINDAIL',
     backgroundColor: '#030304',
     icon: path.join(__dirname, 'build', isMac ? 'icon.icns' : 'icon.png'),
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
