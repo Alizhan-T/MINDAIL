@@ -49,6 +49,13 @@ function resize() {
 }
 new ResizeObserver(resize).observe(graphPane);
 
+// Back to the whole map without turning it: closing a panel must not spin the view
+function recenter() {
+  targetZoom = 1;
+  targetPan = [PREFS.mode === 'graph' && drawerOpen && W > 820 ? -185 : 0, 0];
+  wake(3, true);
+}
+
 function resetCamera(silent = false) {
   Rv = PREFS.dim === '3d' ? V3_DEFAULT() : I3();
   targetZoom = 1;

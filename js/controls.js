@@ -20,23 +20,23 @@ document.getElementById('popRevealFolder').onclick = () => { closeCust(); deskto
 document.getElementById('popCloseFolder').onclick = () => { closeCust(); closeFolderVault(); };
 
 document.getElementById('openListPill').onclick = () => {
-  if (drawerOpen && drawerTab === 'list') { closeDrawer(); resetCamera(true); }
+  if (drawerOpen && drawerTab === 'list') { closeDrawer(); recenter(); }
   else openDrawer('list');
 };
 function toggleNextSteps() {
-  if (drawerOpen && drawerTab === 'next') { closeDrawer(); resetCamera(true); }
+  if (drawerOpen && drawerTab === 'next') { closeDrawer(); recenter(); }
   else openDrawer('next');
 }
 document.getElementById('nextToggleBtn').onclick = toggleNextSteps;
 document.getElementById('inboxToggleBtn').onclick = () => {
-  if (drawerOpen && drawerTab === 'inbox') { closeDrawer(); resetCamera(true); }
+  if (drawerOpen && drawerTab === 'inbox') { closeDrawer(); recenter(); }
   else openDrawer('inbox');
 };
 document.getElementById('addBtn').onclick = addAndEditNode;
 document.getElementById('emptyAddBtn').onclick = addAndEditNode;
 document.getElementById('emptyDemoBtn').onclick = enterDemo;
 document.getElementById('exitDemoBtn').onclick = () => exitDemo(false);
-document.getElementById('closeDrawerBtn').onclick = () => { closeDrawer(); resetCamera(true); };
+document.getElementById('closeDrawerBtn').onclick = () => { closeDrawer(); recenter(); };
 
 document.querySelectorAll('.drawer-tab').forEach(b => {
   b.addEventListener('click', () => {
@@ -365,7 +365,7 @@ document.addEventListener('keydown', e => {
     if (welcomeVisible()) { hideWelcome(); return; }
     closeCust();
     if (focusMode) { focusMode = false; document.getElementById('focusBtn').classList.remove('active'); resetCamera(true); return; }
-    if (drawerOpen) { closeDrawer(); resetCamera(true); }
+    if (drawerOpen) { closeDrawer(); recenter(); }
     return;
   }
 

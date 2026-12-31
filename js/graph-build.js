@@ -34,6 +34,16 @@ const STALLED_DAYS = 7; // an active project untouched this long gets the amber 
 const ORBIT_BELTS = { work: [92, 168], idea: [200, 268], pause: [290, 332], done: [354, 388] };
 const BELT_LABEL_KEYS = { work: 'beltWork', idea: 'beltIdea', pause: 'beltPause', done: 'beltDone' };
 
+// An edit shows on the map at once: the star is fresh again, and a written next step fills it
+function refreshHub(node) {
+  const hub = G.hubs.find(h => h.node.id === node.id);
+  if (!hub) return;
+  hub.days = 0;
+  hub.fresh = node.status === 'done' ? 0.55 : 1;
+  hub.stalled = false;
+  hub.noStep = node.status === 'work' && !String(node.next || '').trim();
+}
+
 function buildGraph() {
   dirty = false;
   const hubs = [], stars = [], localEdges = [], linkEdges = [], flowEdges = [];

@@ -597,7 +597,10 @@ function flushPendingRename() {
 
 function save(changedNode = null, immediateDisk = false) {
   wake(2, false);
-  if (changedNode) changedNode.mtime = Date.now();
+  if (changedNode) {
+    changedNode.mtime = Date.now();
+    refreshHub(changedNode);
+  }
   if (S.demo) {
     const dt = document.getElementById('demoText');
     if (dt) dt.textContent = t('demoUnsaved');
