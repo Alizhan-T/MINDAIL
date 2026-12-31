@@ -210,6 +210,21 @@
   line-height: 1.45;
 }
 
+/* What the marks on the map mean, shown over the demo */
+.welcome-legend {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.welcome-legend li { display: flex; align-items: center; gap: 10px; }
+.welcome-legend .dot { width: 9px; height: 9px; }
+.welcome-note { font-size: 13px; }
+
 /* Frameless first-launch name prompt */
 .welcome-name {
   display: flex;

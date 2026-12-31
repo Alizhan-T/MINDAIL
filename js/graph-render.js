@@ -182,8 +182,13 @@ function draw() {
   const webAlpha = (PREFS.web / 100) * introWebA;
   const glowScale = PREFS.glow / 100;
   const cx = W / 2 + pan[0];
-  const cy = H / 2 + pan[1];
-  const baseScale = (Math.min(W, H) / (2 * G.Rmax)) * 0.85 * zoom * introScale;
+  // On a phone the demo legend takes the top half: the map waits lower until it is closed
+  const legendTarget = W < 560 && S.demo && welcomeVisible() ? H * 0.16 : 0;
+  legendShift = PREFS.paused || reduceMotion ? legendTarget : legendShift + (legendTarget - legendShift) * 0.1;
+  const cy = H / 2 + pan[1] + legendShift;
+  // The tilted 3D map is wider than tall: let it use the width of the window, not only its height
+  const fit = is3D ? Math.max(Math.min(W, H), Math.min(W * 0.95, H * 1.6)) : Math.min(W, H);
+  const baseScale = (fit / (2 * G.Rmax)) * 0.85 * zoom * introScale;
   const perspD = G.Rmax * 2.55;
   const zs = Math.sqrt(zoom);
 
@@ -669,7 +674,7 @@ function draw() {
       if (hub.node.status === 'done' && !isSel && !isHov && zoom < 1.25) continue;
 
       const label = hub.node.name.length > 22 ? hub.node.name.slice(0, 21) + '…' : hub.node.name;
-      const fontSize = Math.round((isSel || isHov ? 12 : isWork ? 12 : 10.6) + Math.min(1.2, Math.max(0, (k - 0.9) * 1.8)));
+      const fontSize = Math.round((isSel || isHov ? 13 : isWork ? 13 : 11.4) + Math.min(1.2, Math.max(0, (k - 0.9) * 1.8)));
       // Under an active project: its next step (or that it has none). Others: status and age on hover.
       let sub = '';
       if (isWork) {
@@ -679,13 +684,14 @@ function draw() {
         sub = statusLabel(hub.node.status).toLowerCase() +
           (hub.days !== null ? ` · ${t('graphDaysAgo').replace('{n}', Math.floor(hub.days))}` : '');
       }
-      ctx.font = '400 9.5px "JetBrains Mono", monospace';
+      ctx.font = '400 10.5px "JetBrains Mono", monospace';
       const subW = sub ? ctx.measureText(sub).width : 0;
       ctx.font = `${isSel || isHov || isWork ? 600 : 500} ${fontSize}px "Inter", system-ui, sans-serif`;
       const tw = ctx.measureText(label).width;
       const wantSub = !!sub && (isSel || isHov || (zoom >= 0.6 && k > 0.6));
       const offsetBelow = Math.max(16, 12 * k * zs + 8);
-      const clampX = x => Math.max(tw / 2 + 14, Math.min(W - tw / 2 - 14, x));
+      const halfW = Math.max(tw, wantSub ? subW : 0) / 2;
+      const clampX = x => Math.max(halfW + 14, Math.min(W - halfW - 14, x));
       const clampY = y => Math.max(58, Math.min(canvasH - 52, y));
 
       const fullW = Math.max(tw + 16, wantSub ? subW + 12 : 56);
@@ -728,7 +734,7 @@ function draw() {
       const [lx, ly] = candidates[slot];
       placedLabels.push({ x: lx, y: ly + (showSub ? 6 : 0), w: showSub ? fullW : tw + 14, h: showSub ? fullH : 19 });
 
-      const minFloor = focusMode ? 0.22 : (isWork ? 0.72 : 0.5);
+      const minFloor = focusMode ? 0.22 : (isWork ? 0.8 : 0.62);
       const ageFade = isWork ? Math.max(0.75, hub.fresh) : Math.max(0.55, hub.fresh);
       const baseAlpha = (isSel || isHov ? 1 : Math.max(minFloor, Math.min(1, da * (0.64 + 0.36 * hub.br)) * dm) * ageFade) * introLabelA;
 
@@ -761,8 +767,13 @@ function draw() {
 
       if (showSub) {
         const missing = isWork && hub.noStep;
-        ctx.globalAlpha = baseAlpha * (missing ? 0.9 : 0.72);
-        ctx.font = `${missing ? 'italic ' : ''}400 9.5px "JetBrains Mono", monospace`;
+        // Its own backing, so stars and lines don't run through the words
+        tracePill(lx - subW / 2 - 5, ly + 7.5, subW + 10, 14, 4);
+        ctx.globalAlpha = baseAlpha * 0.9;
+        ctx.fillStyle = TOK.dark ? 'rgba(3,3,4,0.78)' : 'rgba(243,243,241,0.86)';
+        ctx.fill();
+        ctx.globalAlpha = baseAlpha * (missing ? 0.95 : 0.88);
+        ctx.font = `${missing ? 'italic ' : ''}400 10.5px "JetBrains Mono", monospace`;
         ctx.fillStyle = missing ? `rgb(${TOK.stallRgb})` : (TOK.dark ? '#9A9AA7' : '#55555F');
         ctx.fillText(sub, lx, ly + 14);
       }
@@ -776,6 +787,7 @@ function draw() {
   ];
 }
 
+let legendShift = 0;
 const labelSlots = new Map(); // note id -> place of its name around the star in the last frame
 
 function cameraSettled() {
@@ -809,6 +821,7 @@ function frame(ts) {
     }
   }
   if (dirty) buildGraph();
+  if (!TOK.bg) { rafId = requestAnimationFrame(frame); return; } // colours are not read yet
   // Easing has settled: snap exactly to resting coordinates so idle frames are pixel-clean
   if (settleFrames === 0 && cameraSettled()) {
     zoom = targetZoom;

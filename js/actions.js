@@ -33,6 +33,7 @@ function selectNode(id, openGraphDrawer = true) {
   flushPendingRename();
   S.sel = id;
   focErr = 1;
+  if (S.demo && welcomeVisible()) hideWelcome(); // the legend has done its job
   if (PREFS.mode === 'graph' && openGraphDrawer) {
     openDrawer('node');
     frameSelected(focusMode ? 1.85 : Math.max(targetZoom, 1.22));
@@ -80,6 +81,7 @@ function enterDemo() {
   renderAllViews();
   resetCamera(true);
   showToast(t('demoEnteredToast'));
+  if (PREFS.mode !== 'editor') showWelcome();
 }
 
 function exitDemo(silent = false) {
@@ -95,7 +97,11 @@ function exitDemo(silent = false) {
   dirty = true;
   renderAllViews();
   resetCamera(true);
-  if (!silent) showToast(S.nodes.length ? t('demoBackVaultToast') : t('demoCleanSpaceToast'));
+  hideWelcome();
+  if (!silent) {
+    showToast(S.nodes.length ? t('demoBackVaultToast') : t('demoCleanSpaceToast'));
+    showWelcome();
+  }
 }
 
 function renderAllViews() {

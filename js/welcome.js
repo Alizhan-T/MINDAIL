@@ -56,7 +56,28 @@ function welcomePrimaryItem() {
   return null;
 }
 
+// First launch opens the demo: say what the map is before asking for a name
+function demoIntroHtml() {
+  const row = (dot, key) => `<li><span class="dot ${dot}"></span>${esc(t(key))}</li>`;
+  return `
+    <div class="welcome-top">
+      <span class="welcome-date">MINDAIL</span>
+      <button type="button" class="icon-btn welcome-close" data-w-close title="${esc(t('welcomeClose'))}" aria-label="${esc(t('welcomeClose'))}">
+        <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+    <div class="welcome-title-row">
+      <div class="welcome-title"><span id="welcomeTitle"></span><span class="welcome-caret" id="welcomeCaret"></span></div>
+    </div>
+    <div class="welcome-sub">
+      <p class="welcome-note">${esc(t('demoIntroText'))}</p>
+      <ul class="welcome-legend">${row('dot-work', 'demoLegWork')}${row('dot-stall', 'demoLegStall')}${row('dot-hollow', 'demoLegHollow')}</ul>
+      <p class="welcome-note">${esc(t('demoIntroHint'))}</p>
+    </div>`;
+}
+
 function welcomeHtml() {
+  if (S.demo) return demoIntroHtml();
   const item = welcomePrimaryItem();
   const askName = !String(PREFS.userName || '').trim() && !PREFS.nameAsked;
   let sub = '';
@@ -114,6 +135,7 @@ function placeWelcome() {
 
 function runWelcomeTimer(ms) {
   clearTimeout(welcomeTimer);
+  if (S.demo) return; // the legend stays until a note is opened or it is closed
   welcomeLeftMs = ms;
   welcomeStartedAt = performance.now();
   welcomeTimer = setTimeout(hideWelcome, ms);
@@ -128,7 +150,7 @@ function pauseWelcomeTimer() {
 
 function startWelcomeTyping() {
   clearTimeout(welcomeTypeTimer);
-  const full = welcomeGreeting();
+  const full = S.demo ? t('demoIntroTitle') : welcomeGreeting();
   const titleEl = document.getElementById('welcomeTitle');
   const caretEl = document.getElementById('welcomeCaret');
   if (!titleEl || !caretEl || !welcomeEl) return;

@@ -127,3 +127,18 @@ body[data-mode="split"] .demo-bar {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Phone top bar: every button fits and says what it does */
+@media (max-width: 560px) {
+  .topbar { gap: 8px; padding: 0 10px; }
+  .tb-left { flex: none; }
+  .vault-btn { width: 28px; padding: 0; justify-content: center; }
+  .vault-btn .vault-name { display: none; }
+  .tb-right { gap: 5px; }
+  #inboxToggleBtn { display: none; } /* it is a tab of the same panel */
+  #nextToggleBtn .hide-sm { display: inline !important; }
+  #telemetry { display: none; } /* no room next to Pause */
+  #customizeBtn, #addBtn { width: 34px; padding: 0; font-size: 0; justify-content: center; }
+  #customizeBtn::before { content: "⋯"; font-size: 17px; line-height: 1; }
+  #addBtn::before { content: "+"; font-size: 18px; line-height: 1; font-weight: 500; }
+}
