@@ -698,18 +698,34 @@ function draw() {
         [clampX(sx), clampY(sy - offsetBelow - (wantSub ? 11 : 3))],
         [clampX(sx + tw / 2 + 18), clampY(sy)],
         [clampX(sx - tw / 2 - 18), clampY(sy)],
-        [clampX(sx), clampY(sy + offsetBelow + 24)]
+        [clampX(sx + fullW / 2 + 14), clampY(sy)],
+        [clampX(sx - fullW / 2 - 14), clampY(sy)],
+        [clampX(sx), clampY(sy + offsetBelow + 24)],
+        [clampX(sx), clampY(sy - offsetBelow - 34)],
+        [clampX(sx + fullW / 2 + 14), clampY(sy + 26)],
+        [clampX(sx - fullW / 2 - 14), clampY(sy + 26)],
+        [clampX(sx + fullW / 2 + 14), clampY(sy - 26)],
+        [clampX(sx - fullW / 2 - 14), clampY(sy - 26)]
       ];
-      let lx = candidates[0][0], ly = candidates[0][1], showSub = wantSub;
-      if (!isSel && !isHov) {
-        const freeFull = candidates.find(([cx, cy]) => !collidesBox(cx, cy + (wantSub ? 6 : 0), fullW, fullH));
-        if (freeFull) { lx = freeFull[0]; ly = freeFull[1]; }
-        else {
-          showSub = false;
-          const freeTitle = candidates.find(([cx, cy]) => !collidesBox(cx, cy, tw + 14, 19));
-          if (freeTitle) { lx = freeTitle[0]; ly = freeTitle[1]; }
-        }
+      // The place used in the last frame goes first, so labels don't jump while the map turns
+      const last = labelSlots.get(hub.node.id);
+      const order = candidates.map((_, i) => i);
+      if (last > 0 && last < 6) { order.splice(last, 1); order.unshift(last); }
+      const free = (dy, bw, bh) => order.find(i => !collidesBox(candidates[i][0], candidates[i][1] + dy, bw, bh));
+      let showSub = wantSub;
+      let slot = free(wantSub ? 6 : 0, fullW, fullH);
+      if (slot === undefined && wantSub) {
+        showSub = false;
+        slot = free(0, tw + 14, 19);
       }
+      if (slot === undefined) {
+        // No room: the name waits until the map turns or the star is pointed at, instead of covering another one
+        if (!isSel && !isHov) { labelSlots.delete(hub.node.id); continue; }
+        slot = 0;
+        showSub = wantSub;
+      }
+      labelSlots.set(hub.node.id, slot);
+      const [lx, ly] = candidates[slot];
       placedLabels.push({ x: lx, y: ly + (showSub ? 6 : 0), w: showSub ? fullW : tw + 14, h: showSub ? fullH : 19 });
 
       const minFloor = focusMode ? 0.22 : (isWork ? 0.72 : 0.5);
@@ -759,6 +775,8 @@ function draw() {
     ...G.stars.map(st => ({ x: st.s[0], y: st.s[1], node: st.H.node, r: 10 }))
   ];
 }
+
+const labelSlots = new Map(); // note id -> place of its name around the star in the last frame
 
 function cameraSettled() {
   return Math.abs(targetZoom - zoom) < 0.00005 * Math.max(zoom, 0.1)
