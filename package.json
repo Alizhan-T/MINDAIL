@@ -1,6 +1,6 @@
 {
   "name": "mind-os",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "description": "Minimalist local-first Markdown notes and projects on a 3D/2D orbital graph.",
   "main": "main.js",
   "author": "Alizhan Toleukhan",
