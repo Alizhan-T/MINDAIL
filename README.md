@@ -11,7 +11,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/split-dark.png" alt="MINDAIL: map of projects on the left, the open note with its status and next step on the right" width="100%" />
+  <img src="docs/demo.webp" alt="MINDAIL in 23 seconds: a star with no next step is opened, the step is written, and it appears on the map" width="100%" />
 </p>
 
 ---
