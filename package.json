@@ -85,7 +85,8 @@
       {
         "provider": "github",
         "owner": "Alizhan-T",
-        "repo": "mind-os"
+        "repo": "mind-os",
+        "releaseType": "release"
       }
     ]
   }
